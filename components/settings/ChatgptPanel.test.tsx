@@ -187,6 +187,36 @@ describe("ChatgptPanel", () => {
     expect(screen.getByText("M")).toBeInTheDocument();
   });
 
+  it("loads the catalog once when connected with no models", async () => {
+    routes = {
+      "GET /api/chatgpt": status({ state: "connected", email: null, models: [] }),
+      "POST /api/chatgpt/models": { body: { models: [{ slug: "m1", displayName: "Model One" }] } },
+    };
+    install();
+    await mount();
+    await flush();
+    expect(screen.getByRole("option", { name: "Model One" })).toBeInTheDocument();
+    await flush(5000);
+    expect(calls.filter((c) => c === "POST /api/chatgpt/models")).toHaveLength(1);
+  });
+
+  it("a failed catalog load shows a message and Retry succeeds", async () => {
+    routes = {
+      "GET /api/chatgpt": status({ state: "connected", email: null, models: [] }),
+      "POST /api/chatgpt/models": [
+        { status: 502, body: { error: { code: "timeout" } } },
+        { body: { models: [{ slug: "m1", displayName: "Model One" }] } },
+      ],
+    };
+    install();
+    await mount();
+    await flush();
+    expect(screen.getByText("Couldn't load ChatGPT models.")).toBeInTheDocument();
+    await click("Retry");
+    expect(screen.getByRole("option", { name: "Model One" })).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load ChatGPT models.")).toBeNull();
+  });
+
   it("stops polling on unmount", async () => {
     routes = { "GET /api/chatgpt": status({ state: "waiting" }) };
     install();

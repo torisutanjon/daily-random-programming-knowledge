@@ -57,6 +57,7 @@ export default function ChatgptPanel({
   const [chatgpt, setChatgpt] = useState<Chatgpt>({ state: "loading" });
   const [notice, setNotice] = useState<string | null>(null);
   const [test, setTest] = useState<Test>({ kind: "idle" });
+  const [catalog, setCatalog] = useState<"idle" | "loading" | "done" | "error">("idle");
 
   const load = useCallback(async (quiet: boolean): Promise<void> => {
     try {
@@ -79,6 +80,26 @@ export default function ChatgptPanel({
     const timer = setTimeout(() => void load(false), 0);
     return () => clearTimeout(timer);
   }, [load]);
+
+  const loadCatalog = useCallback(async (): Promise<void> => {
+    setCatalog("loading");
+    try {
+      const res = await fetch("/api/chatgpt/models", { method: "POST" });
+      if (!res.ok) throw new Error(String(res.status));
+      const models = toModels(((await res.json()) as { models?: unknown }).models);
+      setChatgpt((c) => (c.state === "connected" ? { ...c, models } : c));
+      setCatalog("done");
+    } catch {
+      setCatalog("error");
+    }
+  }, []);
+
+  const needsCatalog = chatgpt.state === "connected" && chatgpt.models.length === 0 && catalog === "idle";
+  useEffect(() => {
+    if (!needsCatalog) return;
+    const timer = setTimeout(() => void loadCatalog(), 0);
+    return () => clearTimeout(timer);
+  }, [needsCatalog, loadCatalog]);
 
   const waiting = chatgpt.state === "waiting";
   useEffect(() => {
@@ -115,6 +136,7 @@ export default function ChatgptPanel({
   async function disconnect(): Promise<void> {
     setNotice(null);
     setTest({ kind: "idle" });
+    setCatalog("idle");
     const res = await post("sign-out");
     if (!res) return;
     const body = (await res.json().catch(() => null)) as { revokeConfirmed?: boolean } | null;
@@ -190,6 +212,14 @@ export default function ChatgptPanel({
             Disconnect
           </button>
         </div>
+        {catalog === "error" && (
+          <div className="mt-2.5 flex items-center gap-2 text-[13.5px] text-fail">
+            <span>Couldn&apos;t load ChatGPT models.</span>
+            <button type="button" onClick={() => void loadCatalog()} className={BUTTON}>
+              Retry
+            </button>
+          </div>
+        )}
         <div aria-live="polite">
           {test.kind === "testing" && <div className="mt-2.5 text-[13.5px] text-ink-soft">Testing…</div>}
           {test.kind === "ok" && (
