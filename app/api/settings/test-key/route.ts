@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createAnthropicClient, testKey } from "@/lib/llm/anthropic";
 import { PROVIDER_ERRORS, ProviderError } from "@/lib/llm/errors";
 import { createRepo, getDataDir } from "@/lib/store/repo";
+import { guard } from "@/lib/http/guard";
 
 const bodySchema = z.strictObject({
   apiKey: z.string().trim().min(1).optional(),
@@ -12,6 +13,8 @@ function errorResponse(status: number, code: string, message: string): Response 
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const blocked = guard(request, "POST");
+  if (blocked) return blocked;
   let json: unknown;
   try {
     json = await request.json();

@@ -91,7 +91,7 @@ export function buildShell(words: readonly Word[], settings: Settings, now: Date
     .map(({ entry }) => entry);
 
   return {
-    demo: settings.apiKey === null,
+    demo: settings.provider === "demo" || (settings.provider === "anthropic" && settings.apiKey === null),
     today: { dayKey: todayKey, term: todayWord?.term ?? null, progress: todayWord ? progressText(todayWord) : "" },
     openCount: unfinished.filter((entry) => entry.dayKey !== todayKey).length,
     nextWord,

@@ -126,13 +126,24 @@ export default function TodayView({ dayKey, demo }: { dayKey: string; demo: bool
 
   useEffect(() => {
     let live = true;
-    void fetchToday().then((next) => {
-      if (!live) return;
-      setState(next);
-      if (next.kind === "ready") router.refresh();
-    });
+    const run = (): void => {
+      void fetchToday().then((next) => {
+        if (!live) return;
+        setState(next);
+        if (next.kind === "ready") router.refresh();
+      });
+    };
+    // A hidden window (login start) must not generate: wait until someone can see the page.
+    const onVisible = (): void => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", onVisible);
+      run();
+    };
+    if (document.visibilityState === "visible") run();
+    else document.addEventListener("visibilitychange", onVisible);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [router]);
 

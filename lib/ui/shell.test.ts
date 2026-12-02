@@ -15,9 +15,15 @@ function learn(word: Word, topicCount: number): Word {
 }
 
 describe("buildShell", () => {
-  it("sets demo from the api key", () => {
-    expect(buildShell([], defaultSettings(), NOW).demo).toBe(true);
-    expect(buildShell([], { ...defaultSettings(), apiKey: "sk-test" }, NOW).demo).toBe(false);
+  it.each([
+    ["demo", null, true],
+    ["demo", "sk-test", true],
+    ["anthropic", null, true],
+    ["anthropic", "sk-test", false],
+    ["chatgpt", null, false],
+    ["claude-code", null, false],
+  ] as const)("demo follows the provider: %s with key %s → %s", (provider, apiKey, demo) => {
+    expect(buildShell([], { ...defaultSettings(), provider, apiKey }, NOW).demo).toBe(demo);
   });
 
   it("describes today's word and progress", () => {

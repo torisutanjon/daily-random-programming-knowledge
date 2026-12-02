@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { defaultSettings, type Settings } from "../domain/settings";
+import { defaultSettings, migrateSettings, type Settings } from "../domain/settings";
 import type { Word } from "../domain/types";
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -119,7 +119,7 @@ export function createRepo(dataDir: string): Repo {
         console.warn(`Corrupt data file moved aside: ${settingsFile}.corrupt`);
         return defaultSettings();
       }
-      return { ...defaultSettings(), ...(stored as Partial<Settings>) };
+      return migrateSettings(stored as Record<string, unknown>);
     },
 
     async saveSettings(settings) {

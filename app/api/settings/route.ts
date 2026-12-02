@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { AREA_IDS, customAreaError } from "@/lib/domain/areas";
-import { type Settings, toPublicSettings } from "@/lib/domain/settings";
+import { PROVIDERS, type Settings, toPublicSettings } from "@/lib/domain/settings";
 import { CorruptFileError, createRepo, getDataDir } from "@/lib/store/repo";
+import { guard } from "@/lib/http/guard";
 
 const patchSchema = z.strictObject({
   notifyTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
@@ -13,7 +14,8 @@ const patchSchema = z.strictObject({
   apiKey: z.string().trim().min(1).nullable().optional(), // null clears → demo mode
   model: z.string().trim().min(1).optional(),
   launchAtLogin: z.boolean().optional(),
-  useClaudeCode: z.boolean().optional(),
+  provider: z.enum(PROVIDERS).optional(),
+  chatgptModel: z.string().trim().min(1).max(200).nullable().optional(),
 });
 
 // Partial saves are read-merge-write; one chain per server process so concurrent saves don't drop fields.
@@ -36,7 +38,9 @@ function serverError(error: unknown): Response {
   return errorResponse(500, "internal", "Something went wrong");
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const blocked = guard(request, "GET");
+  if (blocked) return blocked;
   try {
     return Response.json(toPublicSettings(await createRepo(getDataDir()).getSettings()));
   } catch (error) {
@@ -45,6 +49,8 @@ export async function GET(): Promise<Response> {
 }
 
 export async function PUT(request: Request): Promise<Response> {
+  const blocked = guard(request, "PUT");
+  if (blocked) return blocked;
   let json: unknown;
   try {
     json = await request.json();

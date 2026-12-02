@@ -30,7 +30,7 @@ async function post(body: unknown | string): Promise<Response> {
   return POST(
     new Request("http://localhost/api/answer", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", host: "localhost" },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
@@ -115,5 +115,22 @@ describe("POST /api/answer", () => {
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ error: { code: "invalid_key" } });
     jest.restoreAllMocks();
+  });
+});
+
+describe("answer Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("POST returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/answer/route");
+    const res = await route.POST(
+      new Request("http://localhost/api/answer", { method: "POST", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
   });
 });

@@ -25,7 +25,7 @@ afterEach(async () => {
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/history/route");
-  return GET();
+  return GET(new Request("http://localhost/api/history", { headers: { host: "localhost" } }));
 }
 
 describe("GET /api/history", () => {
@@ -71,5 +71,22 @@ describe("GET /api/history", () => {
     const body: HistoryBody = await response.json();
     expect(body.words.length).toBe(1);
     expect(body.words[0].dayKey).toBe("2026-10-01");
+  });
+});
+
+describe("history Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("GET returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/history/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/history", { method: "GET", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
   });
 });

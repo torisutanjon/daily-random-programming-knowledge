@@ -19,11 +19,13 @@ interface Schedule {
   hasWord: boolean;
   nextFireAt: string;
   launchAtLogin: boolean;
+  unattended?: boolean; // false → never generate without the user (ChatGPT)
 }
 
 const MIN_MS = 1_000;
 const MAX_MS = 60_000;
 const MAX_ATTEMPTS = 3;
+const OPEN_TOAST = "Today's word is ready — open drpk to generate it";
 const FAILURE_TOAST = "Couldn't fetch today's word — open to retry";
 
 export function createScheduler(deps: SchedulerDeps): Scheduler {
@@ -55,7 +57,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
 
   async function generate(): Promise<string | null> {
     try {
-      const res = await deps.fetch(`${deps.baseUrl}/api/today`);
+      const res = await deps.fetch(`${deps.baseUrl}/api/today?unattended=1`);
       if (!res.ok) return null;
       const body = (await res.json()) as { term?: unknown };
       return typeof body.term === "string" ? body.term : null;
@@ -81,7 +83,14 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
           // a failing login-item call must not stop the scheduler
         }
       }
-      if (!schedule.hasWord && schedule.dayKey !== lastHandledDayKey) {
+      if (!schedule.hasWord && schedule.dayKey !== lastHandledDayKey && schedule.unattended === false) {
+        lastHandledDayKey = schedule.dayKey;
+        try {
+          deps.notify(OPEN_TOAST);
+        } catch {
+          // a failing toast must not stop the scheduler
+        }
+      } else if (!schedule.hasWord && schedule.dayKey !== lastHandledDayKey) {
         const term = await generate();
         let body: string | null = null;
         if (term !== null) {
