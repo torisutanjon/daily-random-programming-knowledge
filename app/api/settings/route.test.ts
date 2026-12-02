@@ -80,11 +80,23 @@ describe("PUT /api/settings", () => {
     expect(stored.stackProfile).toEqual(defaults.stackProfile);
   });
 
-  it("PUT useClaudeCode persists and GET returns it", async () => {
-    const response = await put({ useClaudeCode: true });
+  it("PUT provider chatgpt persists and GET returns it", async () => {
+    const response = await put({ provider: "chatgpt" });
     expect(response.status).toBe(200);
-    expect((await response.json()).useClaudeCode).toBe(true);
-    expect((await (await get()).json()).useClaudeCode).toBe(true);
+    expect((await response.json()).provider).toBe("chatgpt");
+    expect((await (await get()).json()).provider).toBe("chatgpt");
+  });
+
+  it("PUT chatgptModel persists, and null clears it", async () => {
+    expect((await put({ chatgptModel: "gpt-x" })).status).toBe(200);
+    expect((await createRepo(dir).getSettings()).chatgptModel).toBe("gpt-x");
+    expect((await put({ chatgptModel: null })).status).toBe(200);
+    expect((await createRepo(dir).getSettings()).chatgptModel).toBeNull();
+  });
+
+  it("GET never returns apiKey", async () => {
+    await put({ apiKey: "sk-test", provider: "anthropic" });
+    expect("apiKey" in (await (await get()).json())).toBe(false);
   });
 
   it("clears the api key when given null", async () => {
@@ -123,7 +135,8 @@ describe("PUT /api/settings", () => {
     ["blank stackProfile entry", { stackProfile: ["  "] }],
     ["empty model", { model: "" }],
     ["non-boolean launchAtLogin", { launchAtLogin: "yes" }],
-    ["non-boolean useClaudeCode", { useClaudeCode: "yes" }],
+    ["removed useClaudeCode", { useClaudeCode: true }],
+    ["unknown provider", { provider: "openai" }],
     ["unknown key", { foo: 1 }],
   ])("returns 400 invalid_request for %s", async (_name, body) => {
     await put({ apiKey: "sk-test", level: "senior" });

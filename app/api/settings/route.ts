@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AREA_IDS, customAreaError } from "@/lib/domain/areas";
-import { type Settings, toPublicSettings } from "@/lib/domain/settings";
+import { PROVIDERS, type Settings, toPublicSettings } from "@/lib/domain/settings";
 import { CorruptFileError, createRepo, getDataDir } from "@/lib/store/repo";
 
 const patchSchema = z.strictObject({
@@ -13,7 +13,8 @@ const patchSchema = z.strictObject({
   apiKey: z.string().trim().min(1).nullable().optional(), // null clears → demo mode
   model: z.string().trim().min(1).optional(),
   launchAtLogin: z.boolean().optional(),
-  useClaudeCode: z.boolean().optional(),
+  provider: z.enum(PROVIDERS).optional(),
+  chatgptModel: z.string().trim().min(1).max(200).nullable().optional(),
 });
 
 // Partial saves are read-merge-write; one chain per server process so concurrent saves don't drop fields.
