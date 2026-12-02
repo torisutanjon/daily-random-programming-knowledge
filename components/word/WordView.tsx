@@ -33,10 +33,12 @@ export default function WordView({
   word: initial,
   from,
   notice,
+  footer,
 }: {
   word: PublicWord;
   from: "today" | "backlog";
   notice?: React.ReactNode;
+  footer?: React.ReactNode;
 }): React.JSX.Element {
   const [word, setWord] = useState(initial);
   const [open, setOpen] = useState<Set<string>>(() => {
@@ -151,6 +153,7 @@ export default function WordView({
             );
           })}
         </div>
+        {footer}
       </div>
     </>
   );
