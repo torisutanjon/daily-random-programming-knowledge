@@ -463,4 +463,56 @@ describe("SettingsView", () => {
       expect(screen.getByText("Uses your local Claude Code login.")).toBeInTheDocument();
     });
   });
+
+  describe("Sign in with Claude", () => {
+    const claude = { ...initial, provider: "claude-code" } as const;
+    const SIGN_IN = "/api/claude-code/sign-in";
+    const signInCalls = (): unknown[] => fetchMock().mock.calls.filter(([url]) => url === SIGN_IN);
+
+    it("renders for claude-code and works from the keyboard", async () => {
+      fetchMock().mockResolvedValue(ok({}));
+      const user = userEvent.setup();
+      render(<SettingsView initial={claude} />);
+      const button = screen.getByRole("button", { name: "Sign in with Claude" });
+      button.focus();
+      expect(button).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(fetchMock()).toHaveBeenCalledWith(SIGN_IN, expect.objectContaining({ method: "POST" }));
+    });
+
+    it.each(["demo", "anthropic", "chatgpt"] as const)("is not rendered for %s", (provider) => {
+      fetchMock().mockResolvedValue(ok({ state: "signed_out" }));
+      render(<SettingsView initial={{ ...initial, provider }} />);
+      expect(screen.queryByRole("button", { name: "Sign in with Claude" })).toBeNull();
+    });
+
+    it("shows success on 200", async () => {
+      fetchMock().mockResolvedValue(ok({}));
+      render(<SettingsView initial={claude} />);
+      await userEvent.click(screen.getByRole("button", { name: "Sign in with Claude" }));
+      expect(await screen.findByText(/Signed in to Claude/)).toBeInTheDocument();
+    });
+
+    it("shows the missing-CLI message and allows retry", async () => {
+      const message = "Claude Code isn't installed — install it, then try again.";
+      fetchMock().mockResolvedValue(fail(503, { error: { code: "claude_code_missing", message } }));
+      render(<SettingsView initial={claude} />);
+      const button = screen.getByRole("button", { name: "Sign in with Claude" });
+      await userEvent.click(button);
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByText(/Signed in to Claude/)).toBeNull();
+      expect(button).toBeEnabled();
+      await userEvent.click(button);
+      await screen.findByText(message);
+      expect(signInCalls()).toHaveLength(2);
+    });
+
+    it("shows the login-failed message on 502", async () => {
+      const message = "Sign-in didn't finish — try again.";
+      fetchMock().mockResolvedValue(fail(502, { error: { code: "claude_code_login_failed", message } }));
+      render(<SettingsView initial={claude} />);
+      await userEvent.click(screen.getByRole("button", { name: "Sign in with Claude" }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+    });
+  });
 });
