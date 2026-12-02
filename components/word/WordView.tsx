@@ -33,10 +33,12 @@ export default function WordView({
   word: initial,
   from,
   notice,
+  footer,
 }: {
   word: PublicWord;
   from: "today" | "backlog";
   notice?: React.ReactNode;
+  footer?: React.ReactNode;
 }): React.JSX.Element {
   const [word, setWord] = useState(initial);
   const [open, setOpen] = useState<Set<string>>(() => {
@@ -140,7 +142,7 @@ export default function WordView({
                   {topic.questions.map((question, i) => (
                     <QuestionCard
                       key={question.id}
-                      dayKey={word.dayKey}
+                      wordId={word.id}
                       question={question}
                       index={i}
                       onChange={(q) => replaceQuestion(topic.id, q)}
@@ -151,6 +153,7 @@ export default function WordView({
             );
           })}
         </div>
+        {footer}
       </div>
     </>
   );

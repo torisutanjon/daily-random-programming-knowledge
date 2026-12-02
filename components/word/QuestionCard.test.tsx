@@ -40,7 +40,7 @@ function Harness({ initial }: { initial: PublicQuestion }) {
   const [question, setQuestion] = useState(initial);
   return (
     <QuestionCard
-      dayKey={DAY}
+      wordId={DAY}
       question={question}
       index={0}
       onChange={setQuestion}
@@ -95,7 +95,7 @@ describe("QuestionCard", () => {
       expect.objectContaining({ method: "POST" }),
     );
     expect(lastBody("/api/answer")).toEqual({
-      dayKey: DAY,
+      id: DAY,
       questionId: "q1",
       answer: "short",
     });
@@ -131,7 +131,7 @@ describe("QuestionCard", () => {
     await user.click(
       within(group).getByRole("button", { name: "Reveal answer" }),
     );
-    expect(lastBody("/api/reveal")).toEqual({ dayKey: DAY, questionId: "q1" });
+    expect(lastBody("/api/reveal")).toEqual({ id: DAY, questionId: "q1" });
     expect(
       await screen.findByText(
         "Closed passes calls; open fails fast; half-open probes.",

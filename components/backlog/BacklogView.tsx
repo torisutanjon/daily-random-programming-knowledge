@@ -21,7 +21,7 @@ function matches(row: BacklogRow, filter: Filter): boolean {
 function Row({ row }: { row: BacklogRow }): React.JSX.Element {
   return (
     <Link
-      href={`/word/${row.dayKey}`}
+      href={`/word/${row.id}`}
       className="grid grid-cols-[18px_76px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-md border-b border-hover px-2.5 py-3.5 hover:bg-card"
     >
       <StatusIcon status={row.status} />
@@ -135,7 +135,7 @@ export default function BacklogView({ data }: { data: BacklogData }): React.JSX.
           ) : (
             <div className="mt-4 flex flex-col">
               {rows.map((r) => (
-                <Row key={r.dayKey} row={r} />
+                <Row key={r.id} row={r} />
               ))}
             </div>
           )}

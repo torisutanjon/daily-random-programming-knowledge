@@ -16,6 +16,8 @@ export interface TodayDeps {
 export interface TodayService {
   /** unattended: nobody is present, so a ChatGPT word is never generated (a stored word is still returned). */
   getToday(options?: { unattended?: boolean }): Promise<Word>;
+  /** A user click: always attended. Adds one extra word for the current day; never touches the daily word. */
+  addWord(): Promise<Word>;
 }
 
 export type GenerationFailure = "invalid_output" | "repeat" | "attended_only";
@@ -43,6 +45,7 @@ function normalize(term: string): string {
 }
 
 function toWord(
+  id: string,
   dayKey: string,
   generated: GeneratedWord,
   meta: Pick<Word, "area" | "level" | "createdAt" | "provider">,
@@ -62,7 +65,7 @@ function toWord(
       }),
     ),
   }));
-  return { dayKey, term: generated.term, subtitle: generated.subtitle, ...meta, topics };
+  return { id, dayKey, term: generated.term, subtitle: generated.subtitle, ...meta, topics };
 }
 
 export function createTodayService(deps: TodayDeps): TodayService {
@@ -76,7 +79,10 @@ export function createTodayService(deps: TodayDeps): TodayService {
     const existing = await repo.getWord(dayKey);
     if (existing) return existing;
     if (unattended && settings.provider === "chatgpt") throw new GenerationError("attended_only");
+    return createWord(dayKey, dayKey, settings);
+  }
 
+  async function createWord(dayKey: string, id: string, settings: Settings): Promise<Word> {
     const words = await repo.listWords();
     const area = pickArea(
       words.map((w) => w.area),
@@ -102,7 +108,7 @@ export function createTodayService(deps: TodayDeps): TodayService {
         failure = "repeat";
         continue;
       }
-      const word = toWord(dayKey, result.data, {
+      const word = toWord(id, dayKey, result.data, {
         area,
         level: settings.level,
         createdAt: now().toISOString(),
@@ -126,6 +132,15 @@ export function createTodayService(deps: TodayDeps): TodayService {
       const promise = queue.then(() => generate(dayKey, settings, unattended)).finally(() => inFlight.delete(key));
       queue = promise.catch(() => undefined); // a failure must not block later generations
       inFlight.set(key, promise);
+      return promise;
+    },
+
+    async addWord() {
+      const settings = await repo.getSettings();
+      const dayKey = currentDayKey(now(), settings.notifyTime);
+      // The id is picked inside the queue, so concurrent clicks can't collide.
+      const promise = queue.then(async () => createWord(dayKey, await repo.nextExtraId(dayKey), settings));
+      queue = promise.catch(() => undefined);
       return promise;
     },
   };

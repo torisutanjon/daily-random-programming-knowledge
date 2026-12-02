@@ -19,8 +19,9 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function word(dayKey: string, term = "MVCC"): Word {
+function word(dayKey: string, term = "MVCC", id: string = dayKey): Word {
   return {
+    id,
     dayKey,
     term,
     subtitle: "Multi-version concurrency control",
@@ -70,10 +71,10 @@ describe("words", () => {
     expect(await createRepo(dir).listWords()).toEqual([]);
   });
 
-  it.each(["../settings", "2026-10-1", "2026-10-01.json", ""])("rejects dayKey %p", async (dayKey) => {
+  it.each(["../settings", "2026-10-1", "2026-10-01.json", ""])("rejects id %p", async (dayKey) => {
     const repo = createRepo(dir);
-    await expect(repo.getWord(dayKey)).rejects.toThrow("Invalid dayKey");
-    await expect(repo.saveWord(word(dayKey))).rejects.toThrow("Invalid dayKey");
+    await expect(repo.getWord(dayKey)).rejects.toThrow("Invalid word id");
+    await expect(repo.saveWord(word(dayKey))).rejects.toThrow("Invalid word id");
   });
 
   it("leaves no temp files after saving", async () => {
@@ -87,6 +88,44 @@ describe("words", () => {
     expect(await readdir(wordsDir())).toEqual(["2026-10-01.json"]);
     const saved = JSON.parse(await readFile(path.join(wordsDir(), "2026-10-01.json"), "utf8"));
     expect(saved.term).toMatch(/^T\d+$/);
+  });
+});
+
+describe("extra words", () => {
+  it("AC5: fills id from the file stem for a legacy file, before and after an extra is saved", async () => {
+    await mkdir(wordsDir(), { recursive: true });
+    const full = word("2026-10-04");
+    const legacy: Partial<Word> = { ...full };
+    delete legacy.id;
+    const progress = { ...legacy, topics: [{ ...full.topics[0], questions: [{ ...full.topics[0].questions[0], status: "partial" as const }] }] };
+    await writeFile(path.join(wordsDir(), "2026-10-04.json"), JSON.stringify(progress));
+    const repo = createRepo(dir);
+    expect(await repo.getWord("2026-10-04")).toEqual({ ...progress, id: "2026-10-04" });
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
+    const again = await repo.getWord("2026-10-04");
+    expect(again?.id).toBe("2026-10-04");
+    expect(again?.topics[0].questions[0].status).toBe("partial");
+  });
+
+  it("nextExtraId returns the first free extra id", async () => {
+    const repo = createRepo(dir);
+    expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-2");
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
+    expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-3");
+  });
+
+  it("saves an extra under <id>.json and lists it with the daily word", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord(word("2026-10-04"));
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
+    expect((await readdir(wordsDir())).sort()).toEqual(["2026-10-04-2.json", "2026-10-04.json"]);
+    const listed = await repo.listWords();
+    expect(listed.map((w) => w.id).sort()).toEqual(["2026-10-04", "2026-10-04-2"]);
+    expect((await repo.getWord("2026-10-04-2"))?.term).toBe("Extra");
+  });
+
+  it.each(["../x", "2026-10-04-abc"])("rejects invalid id %p", async (id) => {
+    await expect(createRepo(dir).getWord(id)).rejects.toThrow();
   });
 });
 

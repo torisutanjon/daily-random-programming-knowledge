@@ -248,3 +248,55 @@ describe("getToday — custom areas", () => {
     });
   });
 });
+
+describe("addWord", () => {
+  const DAY = "2026-10-04";
+
+  it("AC1: saves a second word with id <dayKey>-2 and leaves the daily file unchanged", async () => {
+    const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta")] });
+    const daily = await service.getToday();
+    const extra = await service.addWord();
+    expect(extra.id).toBe(`${DAY}-2`);
+    expect(await repo.getWord(DAY)).toEqual(daily);
+    expect(await repo.listWords()).toHaveLength(2);
+  });
+
+  it("AC2: a manual word never blocks or duplicates the daily word", async () => {
+    const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta")] });
+    const manual = await service.addWord();
+    const a = await service.getToday({ unattended: true });
+    const b = await service.getToday({ unattended: true });
+    expect(a.id).toBe(DAY);
+    expect(b).toEqual(a);
+    const all = await repo.listWords();
+    expect(all).toHaveLength(2);
+    expect(all.map((w) => w.id)).toContain(manual.id);
+    expect(all.filter((w) => w.id === DAY)).toHaveLength(1);
+  });
+
+  it("AC2: addWord and getToday started together both save a word", async () => {
+    const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta")] });
+    await Promise.all([service.addWord(), service.getToday()]);
+    const ids = (await repo.listWords()).map((w) => w.id).sort();
+    expect(ids).toEqual([DAY, `${DAY}-2`]);
+  });
+
+  it("AC3: unattended getToday is refused for chatgpt, but addWord works", async () => {
+    const { repo, stub, service } = makeService({ results: [validWord("Alpha")] });
+    await repo.saveSettings({ ...defaultSettings(), provider: "chatgpt" });
+    await expect(service.getToday({ unattended: true })).rejects.toMatchObject({ reason: "attended_only" });
+    expect(stub.calls()).toBe(0);
+    const added = await service.addWord();
+    expect(stub.calls()).toBe(1);
+    expect(await repo.getWord(added.id)).toEqual(added);
+  });
+
+  it("AC6: a failed addWord writes nothing and the next one adds exactly one word", async () => {
+    const { repo, service } = makeService({ results: [new Error("network"), validWord("Alpha")] });
+    const before = await repo.listWords();
+    await expect(service.addWord()).rejects.toThrow("network");
+    expect(await repo.listWords()).toEqual(before);
+    await service.addWord();
+    expect(await repo.listWords()).toHaveLength(before.length + 1);
+  });
+});

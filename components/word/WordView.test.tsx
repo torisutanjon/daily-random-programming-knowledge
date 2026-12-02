@@ -13,6 +13,7 @@ const pass = {
   at: "2026-10-08T13:00:00.000Z",
 };
 const word: PublicWord = {
+  id: "2026-10-08",
   dayKey: "2026-10-08",
   term: "Circuit breaker",
   subtitle: "Fail fast",

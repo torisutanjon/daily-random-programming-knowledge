@@ -6,6 +6,7 @@ import { AREAS } from "@/lib/domain/areas";
 import type { BacklogData, BacklogRow } from "@/lib/ui/backlog";
 
 const A: BacklogRow = {
+  id: "2026-10-07",
   dayKey: "2026-10-07",
   term: "Backpressure",
   date: "Wed 7 Oct",
@@ -16,6 +17,7 @@ const A: BacklogRow = {
   progress: "1/2",
 };
 const B: BacklogRow = {
+  id: "2026-10-06",
   dayKey: "2026-10-06",
   term: "React reconciliation",
   date: "Tue 6 Oct",
@@ -26,6 +28,7 @@ const B: BacklogRow = {
   progress: "2/2",
 };
 const C: BacklogRow = {
+  id: "2026-10-05",
   dayKey: "2026-10-05",
   term: "Idempotency keys",
   date: "Mon 5 Oct",
