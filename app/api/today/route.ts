@@ -21,7 +21,8 @@ export async function GET(request: Request): Promise<Response> {
   const blocked = guard(request, "GET");
   if (blocked) return blocked;
   try {
-    const word = await service.getToday();
+    const unattended = new URL(request.url).searchParams.get("unattended") === "1";
+    const word = await service.getToday({ unattended });
     return Response.json(sanitizeWord(word));
   } catch (error) {
     if (error instanceof ProviderError) {
@@ -29,6 +30,7 @@ export async function GET(request: Request): Promise<Response> {
       const { code, message } = PROVIDER_ERRORS[error.reason];
       return errorResponse(502, code, message);
     }
+    if (error instanceof GenerationError && error.reason === "attended_only") return errorResponse(409, error.reason, error.message);
     if (error instanceof GenerationError) return errorResponse(502, error.reason, error.message);
     if (error instanceof CorruptFileError) return errorResponse(500, "corrupt_file", error.message);
     console.error(error);

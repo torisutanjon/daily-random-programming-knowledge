@@ -58,13 +58,13 @@ function setup(opts: SetupOpts = {}) {
 
 const flush = (): Promise<void> => new Promise((r) => setImmediate(r));
 const calls = (f: jest.Mock, suffix: string): number =>
-  f.mock.calls.filter(([u]) => String(u).endsWith(suffix)).length;
+  f.mock.calls.filter(([u]) => String(u).includes(suffix)).length;
 
 describe("createScheduler", () => {
   it("no word yet: generates and toasts once", async () => {
     const t = setup();
     await t.scheduler.check();
-    expect(t.fetchMock.mock.calls.some(([u]) => u === `${BASE}/api/today`)).toBe(true);
+    expect(t.fetchMock.mock.calls.some(([u]) => u === `${BASE}/api/today?unattended=1`)).toBe(true);
     expect(t.notify).toHaveBeenCalledTimes(1);
     expect(t.notify).toHaveBeenCalledWith("Today's word: MVCC");
   });

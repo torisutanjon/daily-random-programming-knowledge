@@ -224,4 +224,27 @@ describe("getToday — custom areas", () => {
     expect(word.area).toBe("My area");
     expect(await createRepo(dir).getWord("2026-10-04")).toEqual(word);
   });
+
+  describe("unattended", () => {
+    it("refuses to generate with the chatgpt provider, never calling it", async () => {
+      const { repo, stub, service } = makeService({ results: [validWord("Alpha")] });
+      await repo.saveSettings({ ...defaultSettings(), provider: "chatgpt" });
+      await expect(service.getToday({ unattended: true })).rejects.toMatchObject({ reason: "attended_only" });
+      expect(stub.calls()).toBe(0);
+    });
+
+    it("still returns a stored word", async () => {
+      const { repo, stub, service } = makeService({ results: [validWord("Alpha")] });
+      await repo.saveSettings({ ...defaultSettings(), provider: "chatgpt" });
+      const first = await service.getToday();
+      const again = await service.getToday({ unattended: true });
+      expect(again.term).toBe(first.term);
+      expect(stub.calls()).toBe(1);
+    });
+
+    it("generates for other providers", async () => {
+      const { service } = makeService({ results: [validWord("Alpha")] });
+      await expect(service.getToday({ unattended: true })).resolves.toMatchObject({ term: "Alpha" });
+    });
+  });
 });

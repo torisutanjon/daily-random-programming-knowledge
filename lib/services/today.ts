@@ -14,16 +14,23 @@ export interface TodayDeps {
 }
 
 export interface TodayService {
-  getToday(): Promise<Word>;
+  /** unattended: nobody is present, so a ChatGPT word is never generated (a stored word is still returned). */
+  getToday(options?: { unattended?: boolean }): Promise<Word>;
 }
 
-export type GenerationFailure = "invalid_output" | "repeat";
+export type GenerationFailure = "invalid_output" | "repeat" | "attended_only";
 
 export class GenerationError extends Error {
   readonly reason: GenerationFailure;
 
   constructor(reason: GenerationFailure) {
-    super(reason === "repeat" ? "The model repeated a past word twice" : "The model returned an invalid word twice");
+    super(
+      reason === "repeat"
+        ? "The model repeated a past word twice"
+        : reason === "attended_only"
+          ? "Open drpk to generate today's word."
+          : "The model returned an invalid word twice",
+    );
     this.name = "GenerationError";
     this.reason = reason;
   }
@@ -65,9 +72,10 @@ export function createTodayService(deps: TodayDeps): TodayService {
   // Generations run one at a time, so each sees the terms saved by the one before it.
   let queue: Promise<unknown> = Promise.resolve();
 
-  async function generate(dayKey: string, settings: Settings): Promise<Word> {
+  async function generate(dayKey: string, settings: Settings, unattended: boolean): Promise<Word> {
     const existing = await repo.getWord(dayKey);
     if (existing) return existing;
+    if (unattended && settings.provider === "chatgpt") throw new GenerationError("attended_only");
 
     const words = await repo.listWords();
     const area = pickArea(
@@ -107,14 +115,17 @@ export function createTodayService(deps: TodayDeps): TodayService {
   }
 
   return {
-    async getToday() {
+    async getToday(options) {
+      const unattended = options?.unattended === true;
       const settings = await repo.getSettings();
       const dayKey = currentDayKey(now(), settings.notifyTime);
-      const pending = inFlight.get(dayKey);
+      // Keyed by attendance too, so an attended caller never inherits an unattended refusal.
+      const key = `${dayKey}:${unattended}`;
+      const pending = inFlight.get(key);
       if (pending) return pending;
-      const promise = queue.then(() => generate(dayKey, settings)).finally(() => inFlight.delete(dayKey));
+      const promise = queue.then(() => generate(dayKey, settings, unattended)).finally(() => inFlight.delete(key));
       queue = promise.catch(() => undefined); // a failure must not block later generations
-      inFlight.set(dayKey, promise);
+      inFlight.set(key, promise);
       return promise;
     },
   };

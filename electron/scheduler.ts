@@ -57,7 +57,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
 
   async function generate(): Promise<string | null> {
     try {
-      const res = await deps.fetch(`${deps.baseUrl}/api/today`);
+      const res = await deps.fetch(`${deps.baseUrl}/api/today?unattended=1`);
       if (!res.ok) return null;
       const body = (await res.json()) as { term?: unknown };
       return typeof body.term === "string" ? body.term : null;

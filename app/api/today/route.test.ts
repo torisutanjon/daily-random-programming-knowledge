@@ -141,4 +141,19 @@ describe("today Host guard", () => {
     expect(res.status).toBe(403);
     expect(getProvider).not.toHaveBeenCalled();
   });
+
+  it("GET ?unattended=1 with chatgpt returns 409 attended_only and never calls the provider", async () => {
+    delete process.env.PORT;
+    const { createRepo } = await import("@/lib/store/repo");
+    await createRepo(dir).saveSettings({ ...defaultSettings(), provider: "chatgpt" });
+    const generateWord = jest.fn();
+    jest.doMock("@/lib/llm/provider", () => ({
+      getProvider: () => ({ name: "chatgpt", llm: { generateWord, gradeAnswer: jest.fn() } }),
+    }));
+    const route = await import("@/app/api/today/route");
+    const res = await route.GET(new Request("http://localhost/api/today?unattended=1", { headers: { host: "localhost" } }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: { code: "attended_only", message: "Open drpk to generate today's word." } });
+    expect(generateWord).not.toHaveBeenCalled();
+  });
 });
