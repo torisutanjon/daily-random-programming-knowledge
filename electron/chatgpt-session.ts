@@ -107,7 +107,6 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
       pending = null;
       throw e;
     }
-    const hint = client.clientId !== null ? creds?.idToken : undefined;
     const { redirectUri, result } = started;
     state = { state: "waiting" };
 
@@ -162,7 +161,6 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
           state: stateToken,
           nonce,
           challenge: pkce.challenge,
-          idTokenHint: hint,
         }),
       );
     } catch {

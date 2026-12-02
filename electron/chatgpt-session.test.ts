@@ -534,12 +534,13 @@ describe("chatgpt session", () => {
       ]);
     });
 
-    it("a returning account sends id_token_hint and no agent_name_hint", async () => {
+    it("a returning account sends no id_token_hint (the ID token never enters a URL) and no agent_name_hint", async () => {
       const w = await makeWorld(dir, { seed: {}, callback: false });
       const { done } = await w.session.signIn();
       const q = w.authorizeUrls[0].searchParams;
       expect(q.get("client_id")).toBe("oaiapp_test");
-      expect(q.get("id_token_hint")).toBe("IDT-OLD");
+      expect(q.has("id_token_hint")).toBe(false);
+      expect(w.authorizeUrls[0].href).not.toContain("IDT-OLD");
       expect(q.has("agent_name_hint")).toBe(false);
       w.session.cancelSignIn();
       await reason(done);
