@@ -1,0 +1,50 @@
+/** @jest-environment node */
+import { guard } from "./guard";
+
+const req = (headers: Record<string, string>): Request => new Request("http://localhost/x", { headers });
+const saved = process.env.PORT;
+afterEach(() => {
+  if (saved === undefined) delete process.env.PORT;
+  else process.env.PORT = saved;
+});
+
+describe("guard with PORT set", () => {
+  beforeEach(() => {
+    process.env.PORT = "4321";
+  });
+  const good = { host: "127.0.0.1:4321" };
+
+  it("allows the right Host with no Origin", () => {
+    expect(guard(req(good), "POST")).toBeNull();
+    expect(guard(req(good), "GET")).toBeNull();
+  });
+  it("403s a foreign Host", async () => {
+    for (const m of ["GET", "POST"] as const) {
+      const r = guard(req({ host: "evil.test:4321" }), m);
+      expect(r?.status).toBe(403);
+      expect(await r?.json()).toEqual({ error: { code: "forbidden", message: "Forbidden" } });
+    }
+  });
+  it("403s a foreign Origin on POST", () => {
+    expect(guard(req({ ...good, origin: "http://evil.test" }), "POST")?.status).toBe(403);
+  });
+  it("allows the own Origin on POST", () => {
+    expect(guard(req({ ...good, origin: "http://127.0.0.1:4321" }), "POST")).toBeNull();
+  });
+  it("ignores Origin on GET", () => {
+    expect(guard(req({ ...good, origin: "http://evil.test" }), "GET")).toBeNull();
+  });
+});
+
+describe("guard without PORT", () => {
+  beforeEach(() => {
+    delete process.env.PORT;
+  });
+  it("allows any Host", () => {
+    expect(guard(req({ host: "anything" }), "GET")).toBeNull();
+  });
+  it("rejects a POST with an Origin, allows one without", () => {
+    expect(guard(req({ origin: "http://127.0.0.1:3000" }), "POST")?.status).toBe(403);
+    expect(guard(req({}), "POST")).toBeNull();
+  });
+});
