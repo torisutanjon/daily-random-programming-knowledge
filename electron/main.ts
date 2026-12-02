@@ -174,7 +174,6 @@ app.whenReady().then(async () => {
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   });
   await chatgpt.restore().catch(() => {});
-  if (chatgpt.status().state === "connected") void chatgpt.refreshModels().catch(() => {});
 
   let url: string;
   try {
