@@ -13,6 +13,7 @@ type KeyTest =
   | { kind: "testing" }
   | { kind: "ok"; ms: number }
   | { kind: "error"; message: string };
+type SignIn = { kind: "idle" } | { kind: "waiting" } | { kind: "ok" } | { kind: "error"; message: string };
 
 const LEVELS: Level[] = ["mid", "mid-senior", "senior"];
 const PROVIDER_LABELS: Record<ProviderId, string> = {
@@ -75,6 +76,8 @@ export default function SettingsView({ initial }: { initial: PublicSettings }): 
   const [areaError, setAreaError] = useState<string | null>(null);
   const [keyInput, setKeyInput] = useState("");
   const [keyTest, setKeyTest] = useState<KeyTest>({ kind: "idle" });
+  const [signIn, setSignIn] = useState<SignIn>({ kind: "idle" });
+  const signInAttempt = useRef(0);
   const savedRef = useRef(initial);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
@@ -177,6 +180,24 @@ export default function SettingsView({ initial }: { initial: PublicSettings }): 
       });
     } catch {
       setKeyTest({ kind: "error", message: "Couldn't reach drpk — try again." });
+    }
+  }
+
+  async function signInClaude(): Promise<void> {
+    const id = ++signInAttempt.current;
+    setSignIn({ kind: "waiting" });
+    try {
+      const res = await fetch("/api/claude-code/sign-in", { method: "POST" });
+      if (id !== signInAttempt.current) return;
+      if (res.ok) {
+        setSignIn({ kind: "ok" });
+        return;
+      }
+      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (id !== signInAttempt.current) return;
+      setSignIn({ kind: "error", message: body.error?.message ?? "Sign-in didn't finish — try again." });
+    } catch {
+      if (id === signInAttempt.current) setSignIn({ kind: "error", message: "Couldn't reach drpk — try again." });
     }
   }
 
@@ -353,7 +374,18 @@ export default function SettingsView({ initial }: { initial: PublicSettings }): 
       </Row>
       {draft.provider === "demo" && <p className="py-[18px] text-[13px] text-ink-soft">Sample words, no AI.</p>}
       {draft.provider === "claude-code" && (
-        <p className="pt-[18px] text-[13px] text-ink-soft">Uses your local Claude Code login.</p>
+        <Row title="Claude account" help="Uses your local Claude Code login." stacked>
+          <button type="button" onClick={() => void signInClaude()} className={`${BUTTON} mt-3`}>
+            {signIn.kind === "waiting" ? "Restart sign-in" : "Sign in with Claude"}
+          </button>
+          <div aria-live="polite">
+            {signIn.kind === "waiting" && (
+              <div className="mt-2.5 text-[13.5px] text-ink-soft">Finish signing in in your browser…</div>
+            )}
+            {signIn.kind === "ok" && <div className="mt-2.5 text-[13.5px] text-pass">✓ Signed in to Claude</div>}
+            {signIn.kind === "error" && <div className="mt-2.5 text-[13.5px] text-fail">{signIn.message}</div>}
+          </div>
+        </Row>
       )}
       {draft.provider === "anthropic" && (
         <>
