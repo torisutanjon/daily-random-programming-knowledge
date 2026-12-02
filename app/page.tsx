@@ -13,5 +13,5 @@ export default async function Home(): Promise<React.JSX.Element> {
     console.error(error);
   }
   const dayKey = currentDayKey(new Date(), settings.notifyTime);
-  return <TodayView key={dayKey} dayKey={dayKey} demo={settings.apiKey === null} />;
+  return <TodayView key={dayKey} dayKey={dayKey} demo={settings.provider === "demo" || (settings.provider === "anthropic" && settings.apiKey === null)} />;
 }

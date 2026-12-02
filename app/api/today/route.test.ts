@@ -39,7 +39,8 @@ afterEach(async () => {
 });
 
 async function loadGet(): Promise<() => Promise<Response>> {
-  return (await import("@/app/api/today/route")).GET;
+  const { GET } = await import("@/app/api/today/route");
+  return () => GET(new Request("http://localhost/api/today", { headers: { host: "localhost" } }));
 }
 
 function todayKey(): string {
@@ -110,5 +111,49 @@ describe("GET /api/today", () => {
     const res = await GET();
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ error: { code: "invalid_key" } });
+  });
+});
+
+describe("today Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("GET returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/today/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/today", { method: "GET", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it("GET returns 403 for a cross-site request and never touches the provider", async () => {
+    delete process.env.PORT;
+    const getProvider = jest.fn();
+    jest.doMock("@/lib/llm/provider", () => ({ getProvider }));
+    const route = await import("@/app/api/today/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/today", { headers: { host: "localhost", "sec-fetch-site": "cross-site" } }),
+    );
+    expect(res.status).toBe(403);
+    expect(getProvider).not.toHaveBeenCalled();
+  });
+
+  it("GET ?unattended=1 with chatgpt returns 409 attended_only and never calls the provider", async () => {
+    delete process.env.PORT;
+    const { createRepo } = await import("@/lib/store/repo");
+    await createRepo(dir).saveSettings({ ...defaultSettings(), provider: "chatgpt" });
+    const generateWord = jest.fn();
+    jest.doMock("@/lib/llm/provider", () => ({
+      getProvider: () => ({ name: "chatgpt", llm: { generateWord, gradeAnswer: jest.fn() } }),
+    }));
+    const route = await import("@/app/api/today/route");
+    const res = await route.GET(new Request("http://localhost/api/today?unattended=1", { headers: { host: "localhost" } }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: { code: "attended_only", message: "Open drpk to generate today's word." } });
+    expect(generateWord).not.toHaveBeenCalled();
   });
 });

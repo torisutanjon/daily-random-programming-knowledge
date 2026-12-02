@@ -132,6 +132,13 @@ describe("settings", () => {
     expect(await createRepo(dir).getSettings()).toEqual({ ...defaultSettings(), notifyTime: "07:30" });
   });
 
+  it("migrates an old useClaudeCode file to provider claude-code", async () => {
+    await writeFile(settingsFile(), JSON.stringify({ useClaudeCode: true }));
+    const settings = await createRepo(dir).getSettings();
+    expect(settings.provider).toBe("claude-code");
+    expect("useClaudeCode" in settings).toBe(false);
+  });
+
   it("defaults customAreas to [] for a file without it", async () => {
     await writeFile(settingsFile(), JSON.stringify({ areas: ["nextjs"] }));
     const settings = await createRepo(dir).getSettings();

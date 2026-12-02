@@ -118,4 +118,49 @@ describe("TodayView", () => {
     expect(screen.getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
+
+  describe("visibility", () => {
+    let visibility = "visible";
+    const setVisibility = (v: string): void => {
+      visibility = v;
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    const todayCalls = (): number =>
+      (global.fetch as jest.Mock).mock.calls.filter(([u]) => u === "/api/today").length;
+
+    beforeEach(() => {
+      visibility = "visible";
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
+      (global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, word));
+    });
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>).visibilityState;
+    });
+
+    it("visible at mount fetches once", async () => {
+      render(<TodayView dayKey="2026-10-08" demo={false} />);
+      await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+      setVisibility("visible");
+      expect(todayCalls()).toBe(1);
+    });
+
+    it("hidden at mount does not fetch until visible, then fetches once", async () => {
+      visibility = "hidden";
+      render(<TodayView dayKey="2026-10-08" demo={false} />);
+      setVisibility("hidden");
+      expect(todayCalls()).toBe(0);
+      setVisibility("visible");
+      setVisibility("visible");
+      await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+      expect(todayCalls()).toBe(1);
+    });
+
+    it("unmounting while hidden never fetches", () => {
+      visibility = "hidden";
+      const { unmount } = render(<TodayView dayKey="2026-10-08" demo={false} />);
+      unmount();
+      setVisibility("visible");
+      expect(todayCalls()).toBe(0);
+    });
+  });
 });

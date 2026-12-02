@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PROVIDER_ERRORS, ProviderError } from "@/lib/llm/errors";
 import { GradingError, NotFoundError, questionService } from "@/lib/services/questions";
 import { CorruptFileError } from "@/lib/store/repo";
+import { guard } from "@/lib/http/guard";
 
 const bodySchema = z.object({
   dayKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -14,6 +15,8 @@ function errorResponse(status: number, code: string, message: string): Response 
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const blocked = guard(request, "POST");
+  if (blocked) return blocked;
   let json: unknown;
   try {
     json = await request.json();

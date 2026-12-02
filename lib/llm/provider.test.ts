@@ -3,22 +3,23 @@ import { defaultSettings } from "@/lib/domain/settings";
 import { getProvider } from "./provider";
 
 describe("getProvider", () => {
-  it("returns fake provider when apiKey is null", () => {
-    const provider = getProvider({ ...defaultSettings(), apiKey: null });
-    expect(provider.name).toBe("fake");
+  it("demo → fake", () => {
+    expect(getProvider({ ...defaultSettings(), provider: "demo", apiKey: "k" }).name).toBe("fake");
   });
 
-  it("returns anthropic provider when apiKey is set", () => {
-    const provider = getProvider({ ...defaultSettings(), apiKey: "k" });
-    expect(provider.name).toBe("anthropic");
+  it("anthropic with a key → anthropic", () => {
+    expect(getProvider({ ...defaultSettings(), provider: "anthropic", apiKey: "k" }).name).toBe("anthropic");
   });
 
-  it("returns claude-code provider when useClaudeCode is on, even with an apiKey", () => {
-    const provider = getProvider({ ...defaultSettings(), apiKey: "k", useClaudeCode: true });
-    expect(provider.name).toBe("claude-code");
+  it("anthropic without a key → fake", () => {
+    expect(getProvider({ ...defaultSettings(), provider: "anthropic", apiKey: null }).name).toBe("fake");
   });
 
-  it("defaults useClaudeCode to false", () => {
-    expect(defaultSettings().useClaudeCode).toBe(false);
+  it("claude-code → claude-code", () => {
+    expect(getProvider({ ...defaultSettings(), provider: "claude-code" }).name).toBe("claude-code");
+  });
+
+  it("chatgpt → chatgpt, even with an apiKey", () => {
+    expect(getProvider({ ...defaultSettings(), provider: "chatgpt", apiKey: "k" }).name).toBe("chatgpt");
   });
 });
