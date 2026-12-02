@@ -47,8 +47,11 @@ describe("guard without PORT", () => {
   it("allows any Host", () => {
     expect(guard(req({ host: "anything" }), "GET")).toBeNull();
   });
-  it("rejects a POST with an Origin, allows one without", () => {
-    expect(guard(req({ origin: "http://127.0.0.1:3000" }), "POST")?.status).toBe(403);
+  it("allows a POST whose Origin is the request's own origin, rejects a foreign one", () => {
+    const own = new Request("http://localhost:3000/api/x", { headers: { origin: "http://localhost:3000" } });
+    expect(guard(own, "POST")).toBeNull();
+    const foreign = new Request("http://localhost:3000/api/x", { headers: { origin: "http://evil.test" } });
+    expect(guard(foreign, "POST")?.status).toBe(403);
     expect(guard(req({}), "POST")).toBeNull();
   });
 });

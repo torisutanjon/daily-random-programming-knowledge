@@ -4,15 +4,16 @@ function errorResponse(status: number, code: string, message: string): Response 
   return Response.json({ error: { code, message } }, { status });
 }
 
-/** CSRF + DNS-rebinding guard for the ChatGPT routes. null = allowed; else a 403 Response. */
+/** CSRF + DNS-rebinding guard for the API routes. null = allowed; else a 403 Response. */
 export function guard(request: Request, method: "GET" | "POST" | "PUT"): Response | null {
   const port = process.env.PORT;
   const forbidden = errorResponse(403, "forbidden", "Forbidden");
   if (port && request.headers.get("host") !== `127.0.0.1:${port}`) return forbidden;
   if (method !== "GET") {
-    // No PORT = not the packaged app: any present Origin is rejected; an absent Origin is allowed.
+    // Without PORT (not the packaged app) the request's own origin is the only one allowed.
+    const allowed = port ? `http://127.0.0.1:${port}` : new URL(request.url).origin;
     const origin = request.headers.get("origin");
-    if (origin !== null && (!port || origin !== `http://127.0.0.1:${port}`)) return forbidden;
+    if (origin !== null && origin !== allowed) return forbidden;
   }
   return null;
 }
