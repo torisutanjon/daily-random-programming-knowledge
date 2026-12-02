@@ -28,25 +28,53 @@ against a rubric, and keeps track of what you have covered.
 |---|---|
 | ![Backlog with coverage per area](docs/screenshots/backlog.png) | ![Settings: notify time, level and areas](docs/screenshots/settings.png) |
 
+## ChatGPT subscription
+
+Instead of an API key, drpk can use your own ChatGPT plan to generate words and grade answers.
+
+- **Eligibility.** You need ChatGPT Plus or Pro. drpk counts against the same plan limits as your
+  other ChatGPT use, including the Plus 5-hour cap.
+- **Connect.** Open **Settings → Provider → ChatGPT Subscription → Continue with ChatGPT** and
+  finish signing in in your browser. Use **Test connection** to check it.
+- **Disconnect.** **Disconnect** revokes the sign-in and clears the local tokens. Your learning
+  history is kept.
+- **How your credentials are protected.** drpk uses the official Sign in with ChatGPT flow. The
+  tokens are encrypted with your operating system (Electron `safeStorage`) and held only in the
+  Electron main process — never in `settings.json`, the page or logs.
+- **Network calls.** `auth.openai.com` for signing in, and `api.openai.com` for the model list and
+  responses.
+- **The daily word.** With ChatGPT, the scheduler doesn't generate a word on its own. It shows a
+  notification asking you to open drpk, and the word is generated when you do.
+- **Troubleshooting.**
+  - *Your ChatGPT session expired* — sign in again.
+  - *This account can't use its plan in apps* — Plus or Pro is required.
+  - *Usage limit reached* — review your plan at [chatgpt.com/settings/usage](https://chatgpt.com/settings/usage).
+  - *Secure storage isn't available* — drpk can't keep you signed in on this computer.
+  - *Works only in the desktop app* — ChatGPT sign-in isn't available when running `yarn dev` in a browser.
+- **Forks and builds from source** need their own ChatGPT account and sign-in.
+
 ## Install
 
 1. Download `drpk Setup <version>.exe` from the [latest release](https://github.com/torisutanjon/daily-random-programming-knowledge/releases/latest).
 2. Run it. The installer is not code-signed yet, so Windows SmartScreen will warn you: choose
    **More info → Run anyway**.
-3. Open **Settings** and add an [Anthropic API key](https://console.anthropic.com/) to get real
-   words. Without one, drpk stays in demo mode.
+3. Open **Settings → Provider** and add an [Anthropic API key](https://console.anthropic.com/) or
+   connect a [ChatGPT subscription](#chatgpt-subscription) to get real words. Without either, drpk
+   stays in demo mode.
 
 Installing a new version replaces the old one and keeps your words and settings.
 
 ## Privacy and security
 
 - drpk runs entirely on your machine. Its server listens only on `127.0.0.1`; the only outside
-  calls are to the Anthropic API, and only when you have added a key.
+  calls are to the Anthropic API when you have added a key, or to OpenAI when you have connected a
+  ChatGPT subscription.
 - Your words, answers and settings are JSON files in the app's data folder. The API key is stored
   there too, in `settings.json`, in plain text — treat that folder as private.
 - Pages are served with a strict nonce-based Content Security Policy (no `unsafe-inline`) and
   hardened headers (`X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy`,
   cross-origin isolation headers). The app was checked with an OWASP ZAP full active scan.
+- ChatGPT sign-in tokens are kept encrypted in the main process; see [ChatGPT subscription](#chatgpt-subscription).
 
 ## How it works
 
