@@ -109,6 +109,8 @@ interface WorldOpts {
   /** callback is never hit when false */
   callback?: boolean;
   refresh?: () => Response;
+  /** the refresh call resolves only after this settles */
+  refreshGate?: Promise<void>;
   revoke?: () => Response;
   responses?: (n: number) => Response;
   models?: unknown;
@@ -137,6 +139,7 @@ async function makeWorld(dir: string, o: WorldOpts = {}): Promise<World> {
       const form = new URLSearchParams(String(init?.body));
       if (form.get("grant_type") === "refresh_token") {
         refreshes++;
+        if (o.refreshGate) await o.refreshGate;
         return (
           o.refresh ??
           ((): Response =>
@@ -391,6 +394,19 @@ describe("chatgpt session", () => {
       expect(await w.store.loadCredentials()).toBeNull();
       expect((await w.store.getClient()).clientId).toBe("oaiapp_test");
       expect(await reason(w.session.respond(req))).toBe("chatgpt_login");
+    });
+
+    it("a sign-out during a refresh wins: the new tokens are discarded", async () => {
+      let release!: () => void;
+      const refreshGate = new Promise<void>((r) => (release = r));
+      const w = await makeWorld(dir, { seed: { expiresAt: Date.now() - 1000 }, refreshGate });
+      const pending = reason(w.session.respond(req));
+      while (w.refreshPosts() === 0) await new Promise((r) => setImmediate(r));
+      await w.session.signOut();
+      release();
+      expect(await pending).toBe("chatgpt_login");
+      expect(await w.store.loadCredentials()).toBeNull();
+      expect(w.session.status().state).toBe("signed_out");
     });
 
     it("forces one refresh and retries once on a 401", async () => {

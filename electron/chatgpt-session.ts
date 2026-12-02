@@ -58,6 +58,7 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
   let models: Model[] = [];
   let pending: AbortController | null = null; // live sign-in
   let refreshing: Promise<string> | null = null; // single flight
+  let epoch = 0; // bumped whenever credentials are replaced or cleared; a stale refresh must not adopt its tokens
 
   function connected(): void {
     if (!creds) return;
@@ -128,6 +129,7 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
         if (!hasInferenceGrant(tokens.scope)) throw new ChatgptError("chatgpt_ineligible");
         const next = toCredentials({ email: claims.email, subject: claims.sub, clientId: cb.clientId }, tokens);
         await store.saveCredentials(next);
+        epoch++;
         creds = next;
         models = [];
         connected();
@@ -178,12 +180,15 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
     if (!creds) throw new ChatgptError("chatgpt_login");
     if (!force && creds.expiresAt - deps.now() >= REFRESH_MARGIN_MS) return creds.accessToken;
     const current = creds;
+    const startEpoch = epoch;
     refreshing ??= (async (): Promise<string> => {
       let tokens;
       try {
         tokens = await refreshTokens(deps.fetch, { clientId: current.clientId, refreshToken: current.refreshToken });
       } catch (e) {
+        if (epoch !== startEpoch) throw new ChatgptError("chatgpt_login");
         if (e instanceof ChatgptError && e.reason === "chatgpt_login") {
+          epoch++;
           await store.clearCredentials();
           creds = null;
           models = [];
@@ -191,6 +196,7 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
         }
         throw e;
       }
+      if (epoch !== startEpoch) throw new ChatgptError("chatgpt_login"); // signed out or replaced meanwhile
       const next = toCredentials(current, tokens);
       await store.saveCredentials(next); // saved BEFORE use
       creds = next;
@@ -273,6 +279,7 @@ export function createChatgptSession(deps: SessionDeps): ChatgptSession {
 
   async function signOut(): Promise<{ revokeConfirmed: boolean }> {
     pending?.abort();
+    epoch++;
     let confirmed = creds === null;
     for (let i = 0; i < REVOKE_TRIES && !confirmed && creds; i++) {
       confirmed = await revokeToken(deps.fetch, { clientId: creds.clientId, refreshToken: creds.refreshToken });
