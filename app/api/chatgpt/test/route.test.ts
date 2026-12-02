@@ -31,6 +31,18 @@ describe("POST /api/chatgpt/test", () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 
+  it.each([["raw non-JSON text", "not json"], ["JSON without a verdict", { feedback: "x" }]])(
+    "502 invalid_output for %s",
+    async (_n, result) => {
+      create.mockReturnValue({ gradeAnswer: jest.fn().mockResolvedValue(result), generateWord: jest.fn() });
+      const res = await POST(post());
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({
+        error: { code: "invalid_output", message: "ChatGPT replied in an unexpected format — try again." },
+      });
+    },
+  );
+
   it("maps a ProviderError to 502 with its code", async () => {
     create.mockReturnValue({ gradeAnswer: jest.fn().mockRejectedValue(new ProviderError("chatgpt_limit")), generateWord: jest.fn() });
     const res = await POST(post());
