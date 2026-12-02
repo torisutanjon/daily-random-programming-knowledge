@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import os from "node:os";
 import { z } from "zod";
 import { ProviderError } from "./errors";
@@ -94,4 +94,38 @@ export function createClaudeCodeProvider({ model, run = runClaude }: { model: st
     generateWord: async (input) => (await ask(generatedWordSchema, generationPrompt(input))) as GeneratedWord,
     gradeAnswer: async (input) => (await ask(gradeSchema, gradingPrompt(input))) as Grade,
   };
+}
+
+export const CLAUDE_LOGIN_TIMEOUT_MS = 300_000;
+export type LoginOutcome = "ok" | "failed" | "cli_missing" | "superseded";
+let cancelActiveLogin: (() => void) | null = null;
+
+/** Runs the CLI's own browser login (`claude auth login --claudeai`). stdio is ignored: drpk never sees the CLI's output or tokens. A new call kills the one in flight, which resolves "superseded". */
+export function loginClaude(command = "claude"): Promise<LoginOutcome> {
+  cancelActiveLogin?.();
+  let superseded = false;
+  const child: ChildProcess = spawn(command, ["auth", "login", "--claudeai"], {
+    shell: false,
+    cwd: os.tmpdir(),
+    windowsHide: true,
+    timeout: CLAUDE_LOGIN_TIMEOUT_MS,
+    stdio: "ignore",
+    env: process.env,
+  });
+  const cancel = (): void => {
+    superseded = true;
+    child.kill();
+  };
+  cancelActiveLogin = cancel;
+  return new Promise<LoginOutcome>((resolve) => {
+    let settled = false;
+    const finish = (outcome: LoginOutcome): void => {
+      if (settled) return;
+      settled = true;
+      if (cancelActiveLogin === cancel) cancelActiveLogin = null;
+      resolve(outcome);
+    };
+    child.on("error", (e) => finish((e as NodeJS.ErrnoException).code === "ENOENT" ? "cli_missing" : "failed"));
+    child.on("close", (code) => finish(superseded ? "superseded" : code === 0 ? "ok" : "failed"));
+  });
 }
