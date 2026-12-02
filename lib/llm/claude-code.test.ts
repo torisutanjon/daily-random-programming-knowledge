@@ -93,6 +93,17 @@ describe("readEnvelope", () => {
     expect(() => readEnvelope("not json")).toThrow(expect.objectContaining({ reason: "unavailable" }));
   });
 
+  it.each(["42", '"x"', "[]", "null"])("maps non-object JSON %s to unavailable", (stdout) => {
+    let error: unknown;
+    try {
+      readEnvelope(stdout);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).reason).toBe("unavailable");
+  });
+
   it.each([
     [{ api_error_status: 401 }, "cli_auth"],
     [{ api_error_status: 403 }, "cli_auth"],

@@ -73,6 +73,9 @@ export function readEnvelope(stdout: string): unknown {
   } catch (cause) {
     throw new ProviderError("unavailable", { cause });
   }
+  if (typeof envelope !== "object" || envelope === null || Array.isArray(envelope)) {
+    throw new ProviderError("unavailable");
+  }
   if (envelope.is_error) {
     const status = envelope.api_error_status;
     if (status === 401 || status === 403 || /\/login|log in|api key/i.test(String(envelope.result ?? ""))) {
