@@ -17,6 +17,7 @@ export async function GET(): Promise<Response> {
       hasWord: word !== null,
       nextFireAt: nextFireAt(now, settings.notifyTime).toISOString(),
       launchAtLogin: settings.launchAtLogin,
+      unattended: settings.provider !== "chatgpt",
     });
   } catch (error) {
     if (error instanceof CorruptFileError) {

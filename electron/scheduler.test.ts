@@ -69,6 +69,26 @@ describe("createScheduler", () => {
     expect(t.notify).toHaveBeenCalledWith("Today's word: MVCC");
   });
 
+  it("unattended false: never generates, notifies once per day", async () => {
+    const t = setup();
+    (t.schedule as { unattended?: boolean }).unattended = false;
+    await t.scheduler.check();
+    await t.scheduler.check();
+    expect(calls(t.fetchMock, "/api/today")).toBe(0);
+    expect(t.notify).toHaveBeenCalledTimes(1);
+    expect(t.notify).toHaveBeenCalledWith("Today's word is ready — open drpk to generate it");
+    t.schedule.dayKey = "2026-10-09";
+    await t.scheduler.check();
+    expect(t.notify).toHaveBeenCalledTimes(2);
+    expect(calls(t.fetchMock, "/api/today")).toBe(0);
+  });
+
+  it("unattended missing: still generates", async () => {
+    const t = setup();
+    await t.scheduler.check();
+    expect(calls(t.fetchMock, "/api/today")).toBe(1);
+  });
+
   it("word exists: no toast", async () => {
     const t = setup();
     t.schedule.hasWord = true;

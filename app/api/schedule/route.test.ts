@@ -12,6 +12,7 @@ type ScheduleBody = {
   hasWord: boolean;
   nextFireAt: string;
   launchAtLogin: boolean;
+  unattended: boolean;
 };
 
 // 2026-10-08 10:00 in America/New_York (global setup) — after 09:00, so the day key is today.
@@ -67,6 +68,7 @@ describe("GET /api/schedule", () => {
       hasWord: false,
       nextFireAt: nextFireAt(NOW, "09:00").toISOString(),
       launchAtLogin: true,
+      unattended: true,
     });
     expect(body.dayKey).toBe("2026-10-08");
   });
@@ -102,7 +104,15 @@ describe("GET /api/schedule", () => {
       "hasWord",
       "launchAtLogin",
       "nextFireAt",
+      "unattended",
     ]);
+  });
+
+  it("unattended is false for chatgpt and true for demo", async () => {
+    await createRepo(dir).saveSettings({ ...defaultSettings(), provider: "chatgpt" });
+    expect(((await (await get()).json()) as ScheduleBody).unattended).toBe(false);
+    await createRepo(dir).saveSettings({ ...defaultSettings(), provider: "demo" });
+    expect(((await (await get()).json()) as ScheduleBody).unattended).toBe(true);
   });
 
   it("falls back to default settings when settings.json is corrupt", async () => {
