@@ -39,7 +39,8 @@ afterEach(async () => {
 });
 
 async function loadGet(): Promise<() => Promise<Response>> {
-  return (await import("@/app/api/today/route")).GET;
+  const { GET } = await import("@/app/api/today/route");
+  return () => GET(new Request("http://localhost/api/today"));
 }
 
 function todayKey(): string {
@@ -110,5 +111,22 @@ describe("GET /api/today", () => {
     const res = await GET();
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ error: { code: "invalid_key" } });
+  });
+});
+
+describe("today Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("GET returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/today/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/today", { method: "GET", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
   });
 });

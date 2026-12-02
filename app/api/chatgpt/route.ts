@@ -1,5 +1,5 @@
 import { BridgeError, callBridge, type BridgeStatus } from "@/lib/llm/bridge";
-import { bridgeErrorResponse, guard } from "./guard";
+import { bridgeErrorResponse, guard } from "@/lib/http/guard";
 
 export async function GET(request: Request): Promise<Response> {
   const blocked = guard(request, "GET");

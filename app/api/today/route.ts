@@ -3,6 +3,7 @@ import { PROVIDER_ERRORS, ProviderError } from "@/lib/llm/errors";
 import { getProvider } from "@/lib/llm/provider";
 import { createTodayService, GenerationError } from "@/lib/services/today";
 import { CorruptFileError, createRepo, getDataDir } from "@/lib/store/repo";
+import { guard } from "@/lib/http/guard";
 
 // One service per server process, so its in-flight lock covers every request.
 const service = createTodayService({
@@ -16,7 +17,9 @@ function errorResponse(status: number, code: string, message: string): Response 
   return Response.json({ error: { code, message } }, { status });
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const blocked = guard(request, "GET");
+  if (blocked) return blocked;
   try {
     const word = await service.getToday();
     return Response.json(sanitizeWord(word));

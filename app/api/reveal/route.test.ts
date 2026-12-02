@@ -65,3 +65,20 @@ describe("POST /api/reveal", () => {
     expect(await response.json()).toMatchObject({ error: { code: "not_found" } });
   });
 });
+
+describe("reveal Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("POST returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/reveal/route");
+    const res = await route.POST(
+      new Request("http://localhost/api/reveal", { method: "POST", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
+  });
+});

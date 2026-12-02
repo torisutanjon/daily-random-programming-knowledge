@@ -1,7 +1,7 @@
 import { createChatgptProvider } from "@/lib/llm/chatgpt";
 import { PROVIDER_ERRORS, ProviderError } from "@/lib/llm/errors";
 import { createRepo, getDataDir } from "@/lib/store/repo";
-import { guard } from "../guard";
+import { guard } from "@/lib/http/guard";
 
 export async function POST(request: Request): Promise<Response> {
   const blocked = guard(request, "POST");

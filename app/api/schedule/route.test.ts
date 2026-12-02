@@ -55,7 +55,7 @@ afterEach(async () => {
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/schedule/route");
-  return GET();
+  return GET(new Request("http://localhost/api/schedule"));
 }
 
 describe("GET /api/schedule", () => {
@@ -131,5 +131,22 @@ describe("GET /api/schedule", () => {
     expect(response.status).toBe(500);
     const body: { error: { code: string } } = await response.json();
     expect(body.error.code).toBe("corrupt_file");
+  });
+});
+
+describe("schedule Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("GET returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/schedule/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/schedule", { method: "GET", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
   });
 });

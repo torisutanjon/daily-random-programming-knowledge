@@ -28,7 +28,7 @@ function request(body: unknown | string): Request {
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/settings/route");
-  return GET();
+  return GET(new Request("http://localhost/api/settings"));
 }
 
 async function put(body: unknown | string): Promise<Response> {
@@ -197,5 +197,31 @@ describe("PUT /api/settings", () => {
     const stored = await createRepo(dir).getSettings();
     expect(stored.notifyTime).toBe("06:15");
     expect(stored.level).toBe("senior");
+  });
+});
+
+describe("settings Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("GET returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/settings/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/settings", { method: "GET", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it("PUT returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/settings/route");
+    const res = await route.PUT(
+      new Request("http://localhost/api/settings", { method: "PUT", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
   });
 });

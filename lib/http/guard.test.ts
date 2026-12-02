@@ -28,6 +28,10 @@ describe("guard with PORT set", () => {
   it("403s a foreign Origin on POST", () => {
     expect(guard(req({ ...good, origin: "http://evil.test" }), "POST")?.status).toBe(403);
   });
+  it("checks Origin on PUT like POST", () => {
+    expect(guard(req({ ...good, origin: "http://evil.test" }), "PUT")?.status).toBe(403);
+    expect(guard(req(good), "PUT")).toBeNull();
+  });
   it("allows the own Origin on POST", () => {
     expect(guard(req({ ...good, origin: "http://127.0.0.1:4321" }), "POST")).toBeNull();
   });

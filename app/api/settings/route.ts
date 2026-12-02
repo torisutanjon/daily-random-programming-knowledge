@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AREA_IDS, customAreaError } from "@/lib/domain/areas";
 import { PROVIDERS, type Settings, toPublicSettings } from "@/lib/domain/settings";
 import { CorruptFileError, createRepo, getDataDir } from "@/lib/store/repo";
+import { guard } from "@/lib/http/guard";
 
 const patchSchema = z.strictObject({
   notifyTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
@@ -37,7 +38,9 @@ function serverError(error: unknown): Response {
   return errorResponse(500, "internal", "Something went wrong");
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const blocked = guard(request, "GET");
+  if (blocked) return blocked;
   try {
     return Response.json(toPublicSettings(await createRepo(getDataDir()).getSettings()));
   } catch (error) {
@@ -46,6 +49,8 @@ export async function GET(): Promise<Response> {
 }
 
 export async function PUT(request: Request): Promise<Response> {
+  const blocked = guard(request, "PUT");
+  if (blocked) return blocked;
   let json: unknown;
   try {
     json = await request.json();

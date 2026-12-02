@@ -204,3 +204,20 @@ describe("POST /api/settings/test-key", () => {
     }
   });
 });
+
+describe("settings/test-key Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("POST returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/settings/test-key/route");
+    const res = await route.POST(
+      new Request("http://localhost/api/settings/test-key", { method: "POST", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
+  });
+});
