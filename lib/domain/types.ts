@@ -26,6 +26,7 @@ export interface Topic {
 }
 
 export interface Word {
+  id: string; // file stem: "<dayKey>" daily, "<dayKey>-<n>" extra
   dayKey: string; // "YYYY-MM-DD"
   term: string;
   subtitle: string;

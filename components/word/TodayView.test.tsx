@@ -8,6 +8,7 @@ const router = { refresh }; // stable identity, like the real Next router
 jest.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const word: PublicWord = {
+  id: "2026-10-08",
   dayKey: "2026-10-08",
   term: "Circuit breaker",
   subtitle: "Fail fast",

@@ -5,6 +5,7 @@ import { defaultSettings, migrateSettings, type Settings } from "../domain/setti
 import type { Word } from "../domain/types";
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+export const WORD_ID = /^\d{4}-\d{2}-\d{2}(-\d{1,3})?$/;
 
 export class CorruptFileError extends Error {
   readonly file: string;
@@ -17,9 +18,13 @@ export class CorruptFileError extends Error {
 }
 
 export interface Repo {
-  getWord(dayKey: string): Promise<Word | null>;
+  getWord(id: string): Promise<Word | null>;
+  /** Writes <word.id>.json. */
   saveWord(word: Word): Promise<void>;
+  /** Daily words and extras, newest first. */
   listWords(): Promise<Word[]>;
+  /** First free "<dayKey>-<n>", n >= 2. */
+  nextExtraId(dayKey: string): Promise<string>;
   getSettings(): Promise<Settings>;
   saveSettings(settings: Settings): Promise<void>;
 }
@@ -61,47 +66,62 @@ export function createRepo(dataDir: string): Repo {
   const wordsDir = path.join(dataDir, "words");
   const settingsFile = path.join(dataDir, "settings.json");
 
-  // Validated before any path is built: dayKey comes from the URL.
-  function wordFile(dayKey: string): string {
-    if (!DAY_KEY.test(dayKey)) throw new Error(`Invalid dayKey: ${dayKey}`);
-    return path.join(wordsDir, `${dayKey}.json`);
+  // Validated before any path is built: the id comes from the URL.
+  function wordFile(id: string): string {
+    if (!WORD_ID.test(id)) throw new Error(`Invalid word id: ${id}`);
+    return path.join(wordsDir, `${id}.json`);
+  }
+
+  // The file stem wins, which fills legacy records that have no id.
+  async function readWord(id: string): Promise<Word | null> {
+    const raw = await readJson(wordFile(id));
+    return raw === null ? null : { ...(raw as Word), id };
+  }
+
+  async function wordNames(): Promise<string[]> {
+    try {
+      return await readdir(wordsDir);
+    } catch (error) {
+      if (isMissing(error)) return [];
+      throw error;
+    }
   }
 
   return {
-    async getWord(dayKey) {
-      return (await readJson(wordFile(dayKey))) as Word | null;
-    },
+    getWord: readWord,
 
     async saveWord(word) {
-      await writeJsonAtomic(wordFile(word.dayKey), word);
+      await writeJsonAtomic(wordFile(word.id), word);
     },
 
     async listWords() {
-      let names: string[];
-      try {
-        names = await readdir(wordsDir);
-      } catch (error) {
-        if (isMissing(error)) return [];
-        throw error;
-      }
-      const dayKeys = names
+      const ids = (await wordNames())
         .filter((name) => name.endsWith(".json"))
         .map((name) => name.slice(0, -".json".length))
-        .filter((dayKey) => DAY_KEY.test(dayKey))
+        .filter((id) => WORD_ID.test(id))
         .sort()
         .reverse();
 
       const words: Word[] = [];
-      for (const dayKey of dayKeys) {
+      for (const id of ids) {
         try {
-          const word = await readJson(wordFile(dayKey));
-          if (word) words.push(word as Word);
+          const word = await readWord(id);
+          if (word) words.push(word);
         } catch (error) {
           if (!(error instanceof CorruptFileError)) throw error;
           console.warn(error.message);
         }
       }
       return words;
+    },
+
+    async nextExtraId(dayKey) {
+      if (!DAY_KEY.test(dayKey)) throw new Error(`Invalid dayKey: ${dayKey}`);
+      const names = new Set(await wordNames());
+      for (let n = 2; n < 1000; n++) {
+        if (!names.has(`${dayKey}-${n}.json`)) return `${dayKey}-${n}`;
+      }
+      throw new Error("Too many words for one day");
     },
 
     async getSettings() {
