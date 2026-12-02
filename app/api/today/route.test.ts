@@ -157,3 +157,31 @@ describe("today Host guard", () => {
     expect(generateWord).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/today", () => {
+  const post = async (headers: Record<string, string> = {}): Promise<Response> => {
+    const { POST } = await import("@/app/api/today/route");
+    return POST(new Request("http://localhost/api/today", { method: "POST", headers: { host: "localhost", ...headers } }));
+  };
+
+  it("returns 201 with a sanitized extra word", async () => {
+    const { GET } = await import("@/app/api/today/route");
+    await GET(new Request("http://localhost/api/today", { headers: { host: "localhost" } }));
+    const res = await post({ origin: "http://localhost" });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Body & { id: string };
+    expect(body.id).toBe(`${todayKey()}-2`);
+    for (const question of body.topics.flatMap((t) => t.questions)) {
+      expect(question).not.toHaveProperty("rubric");
+      expect(question).not.toHaveProperty("modelAnswer");
+    }
+  });
+
+  it("rejects a cross-origin POST and never touches the provider", async () => {
+    const getProvider = jest.fn();
+    jest.doMock("@/lib/llm/provider", () => ({ getProvider }));
+    const res = await post({ origin: "http://evil.test" });
+    expect(res.status).toBe(403);
+    expect(getProvider).not.toHaveBeenCalled();
+  });
+});

@@ -30,12 +30,12 @@ async function errorCode(res: Response): Promise<string | null> {
 }
 
 export default function QuestionCard({
-  dayKey,
+  wordId,
   question,
   index,
   onChange,
 }: {
-  dayKey: string;
+  wordId: string;
   question: PublicQuestion;
   index: number;
   onChange: (question: PublicQuestion) => void;
@@ -61,7 +61,7 @@ export default function QuestionCard({
       const res = await fetch("/api/answer", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ dayKey, questionId: question.id, answer: draft.trim() }),
+        body: JSON.stringify({ id: wordId, questionId: question.id, answer: draft.trim() }),
       });
       if (res.ok) {
         onChange((await res.json()) as PublicQuestion);
@@ -88,7 +88,7 @@ export default function QuestionCard({
       const res = await fetch("/api/reveal", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ dayKey, questionId: question.id }),
+        body: JSON.stringify({ id: wordId, questionId: question.id }),
       });
       if (res.ok) {
         onChange((await res.json()) as PublicQuestion);

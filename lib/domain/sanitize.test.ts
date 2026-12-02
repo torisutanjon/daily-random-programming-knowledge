@@ -19,6 +19,7 @@ function question(overrides: Partial<Question> = {}): Question {
 
 function word(questions: Question[]): Word {
   return {
+    id: "2026-10-01",
     dayKey: "2026-10-01",
     term: "MVCC",
     subtitle: "Multi-version concurrency control",

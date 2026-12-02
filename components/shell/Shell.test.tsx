@@ -14,8 +14,8 @@ function makeData(overrides: Partial<ShellData> = {}): ShellData {
     openCount: 2,
     nextWord: "Tomorrow at 09:00",
     unfinished: [
-      { dayKey: "2026-10-08", term: "MVCC", when: "Today", progress: "3/10" },
-      { dayKey: "2026-10-05", term: "CRDT", when: "Mon 5 Oct", progress: "1/8" },
+      { id: "2026-10-08", dayKey: "2026-10-08", term: "MVCC", when: "Today", progress: "3/10" },
+      { id: "2026-10-05", dayKey: "2026-10-05", term: "CRDT", when: "Mon 5 Oct", progress: "1/8" },
     ],
     log: [
       { time: "09:34", label: "Partial", verdict: "partial", topic: "What an UPDATE really writes" },

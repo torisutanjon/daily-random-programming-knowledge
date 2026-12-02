@@ -8,6 +8,7 @@ import { areaLabel, formatShortDate, questionStatuses } from "@/lib/ui/word";
 export type RowStatus = "learned" | "in-progress" | "unanswered"; // done (all learned/revealed) | some answered | none
 
 export interface BacklogRow {
+  id: string; // file stem: the link and React key
   dayKey: string;
   term: string;
   date: string; // "Wed 7 Oct"
@@ -40,6 +41,7 @@ function rowStatus(word: Word): RowStatus {
 function toRow(word: Word): BacklogRow {
   const { learned, revealed, total } = wordProgress(word);
   return {
+    id: word.id,
     dayKey: word.dayKey,
     term: word.term,
     date: formatShortDate(word.dayKey),
@@ -55,7 +57,7 @@ export function buildBacklog(words: readonly Word[], settings: Settings, now: Da
   const todayKey = currentDayKey(now, settings.notifyTime);
   const rows = words
     .filter((word) => word.dayKey !== todayKey)
-    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+    .sort((a, b) => b.id.localeCompare(a.id))
     .map(toRow);
 
   const counts = new Map<string, number>();
