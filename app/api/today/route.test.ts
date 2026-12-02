@@ -40,7 +40,7 @@ afterEach(async () => {
 
 async function loadGet(): Promise<() => Promise<Response>> {
   const { GET } = await import("@/app/api/today/route");
-  return () => GET(new Request("http://localhost/api/today"));
+  return () => GET(new Request("http://localhost/api/today", { headers: { host: "localhost" } }));
 }
 
 function todayKey(): string {

@@ -30,7 +30,7 @@ describe("POST /api/settings/test-key", () => {
     const response = await POST(
       new Request("http://localhost/api/settings/test-key", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", host: "localhost" },
         body: JSON.stringify({}),
       }),
     );
@@ -57,7 +57,7 @@ describe("POST /api/settings/test-key", () => {
     const response = await POST(
       new Request("http://localhost/api/settings/test-key", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", host: "localhost" },
         body: JSON.stringify({ apiKey: "typed" }),
       }),
     );
@@ -84,7 +84,7 @@ describe("POST /api/settings/test-key", () => {
     const response = await POST(
       new Request("http://localhost/api/settings/test-key", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", host: "localhost" },
         body: JSON.stringify({}),
       }),
     );
@@ -112,7 +112,7 @@ describe("POST /api/settings/test-key", () => {
     const response = await POST(
       new Request("http://localhost/api/settings/test-key", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", host: "localhost" },
         body: JSON.stringify({ apiKey: "typed" }),
       }),
     );
@@ -138,7 +138,7 @@ describe("POST /api/settings/test-key", () => {
     const response = await POST(
       new Request("http://localhost/api/settings/test-key", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", host: "localhost" },
         body: typeof body === "string" ? body : JSON.stringify(body),
       }),
     );
@@ -161,7 +161,7 @@ describe("POST /api/settings/test-key", () => {
       const response = await POST(
         new Request("http://localhost/api/settings/test-key", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", host: "localhost" },
           body: JSON.stringify({ apiKey: "sk-ant-SECRET\nx" }),
         }),
       );
@@ -192,7 +192,7 @@ describe("POST /api/settings/test-key", () => {
       const response = await POST(
         new Request("http://localhost/api/settings/test-key", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", host: "localhost" },
           body: JSON.stringify({ apiKey: "typed" }),
         }),
       );

@@ -29,7 +29,7 @@ async function post(body: unknown | string): Promise<Response> {
   return POST(
     new Request("http://localhost/api/reveal", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", host: "localhost" },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );

@@ -6,7 +6,7 @@ jest.mock("@/lib/llm/bridge", () => ({ ...jest.requireActual("@/lib/llm/bridge")
 const bridge = jest.mocked(callBridge);
 const { BridgeError } = jest.requireActual("@/lib/llm/bridge");
 const saved = process.env.PORT;
-const get = (headers: Record<string, string> = {}): Request => new Request("http://localhost/api/chatgpt", { headers });
+const get = (headers: Record<string, string> = {}): Request => new Request("http://localhost/api/chatgpt", { headers: { host: "localhost", ...headers } });
 
 beforeEach(() => {
   bridge.mockReset();

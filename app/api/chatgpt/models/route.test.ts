@@ -7,7 +7,7 @@ const bridge = jest.mocked(callBridge);
 const { BridgeError } = jest.requireActual("@/lib/llm/bridge");
 const saved = process.env.PORT;
 const post = (headers: Record<string, string> = {}): Request =>
-  new Request("http://localhost/api/chatgpt/models", { method: "POST", headers });
+  new Request("http://localhost/api/chatgpt/models", { method: "POST", headers: { host: "localhost", ...headers } });
 
 beforeEach(() => {
   bridge.mockReset();

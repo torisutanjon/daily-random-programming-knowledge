@@ -55,7 +55,7 @@ afterEach(async () => {
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/schedule/route");
-  return GET(new Request("http://localhost/api/schedule"));
+  return GET(new Request("http://localhost/api/schedule", { headers: { host: "localhost" } }));
 }
 
 describe("GET /api/schedule", () => {

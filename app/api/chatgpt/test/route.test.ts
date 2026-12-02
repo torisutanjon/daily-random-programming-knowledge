@@ -11,7 +11,7 @@ jest.mock("@/lib/store/repo", () => ({
 const create = jest.mocked(createChatgptProvider);
 const saved = process.env.PORT;
 const post = (headers: Record<string, string> = {}): Request =>
-  new Request("http://localhost/api/chatgpt/test", { method: "POST", headers });
+  new Request("http://localhost/api/chatgpt/test", { method: "POST", headers: { host: "localhost", ...headers } });
 
 beforeEach(() => {
   create.mockReset();

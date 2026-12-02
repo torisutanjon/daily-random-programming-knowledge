@@ -21,14 +21,14 @@ afterEach(async () => {
 function request(body: unknown | string): Request {
   return new Request("http://localhost/api/settings", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", host: "localhost" },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/settings/route");
-  return GET(new Request("http://localhost/api/settings"));
+  return GET(new Request("http://localhost/api/settings", { headers: { host: "localhost" } }));
 }
 
 async function put(body: unknown | string): Promise<Response> {

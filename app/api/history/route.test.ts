@@ -25,7 +25,7 @@ afterEach(async () => {
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/history/route");
-  return GET(new Request("http://localhost/api/history"));
+  return GET(new Request("http://localhost/api/history", { headers: { host: "localhost" } }));
 }
 
 describe("GET /api/history", () => {

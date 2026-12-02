@@ -44,14 +44,19 @@ describe("guard without PORT", () => {
   beforeEach(() => {
     delete process.env.PORT;
   });
-  it("allows any Host", () => {
-    expect(guard(req({ host: "anything" }), "GET")).toBeNull();
+  it("allows a loopback Host with its own Origin, or none", () => {
+    expect(guard(req({ host: "localhost:3000", origin: "http://localhost:3000" }), "POST")).toBeNull();
+    expect(guard(req({ host: "127.0.0.1:3000" }), "PUT")).toBeNull();
+    expect(guard(req({ host: "localhost" }), "GET")).toBeNull();
   });
-  it("allows a POST whose Origin is the request's own origin, rejects a foreign one", () => {
-    const own = new Request("http://localhost:3000/api/x", { headers: { origin: "http://localhost:3000" } });
-    expect(guard(own, "POST")).toBeNull();
-    const foreign = new Request("http://localhost:3000/api/x", { headers: { origin: "http://evil.test" } });
-    expect(guard(foreign, "POST")?.status).toBe(403);
-    expect(guard(req({}), "POST")).toBeNull();
+  it("403s a non-loopback Host, GET included", () => {
+    expect(guard(req({ host: "evil.test:3000" }), "GET")?.status).toBe(403);
+    expect(guard(req({ host: "localhost.evil.test" }), "GET")?.status).toBe(403);
+  });
+  it("403s a missing Host", () => {
+    expect(guard(req({}), "GET")?.status).toBe(403);
+  });
+  it("403s a foreign Origin", () => {
+    expect(guard(req({ host: "localhost:3000", origin: "http://evil.test" }), "POST")?.status).toBe(403);
   });
 });

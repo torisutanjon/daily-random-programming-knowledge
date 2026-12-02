@@ -4,14 +4,17 @@ function errorResponse(status: number, code: string, message: string): Response 
   return Response.json({ error: { code, message } }, { status });
 }
 
+const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
+
 /** CSRF + DNS-rebinding guard for the API routes. null = allowed; else a 403 Response. */
 export function guard(request: Request, method: "GET" | "POST" | "PUT"): Response | null {
   const port = process.env.PORT;
+  const host = request.headers.get("host");
   const forbidden = errorResponse(403, "forbidden", "Forbidden");
-  if (port && request.headers.get("host") !== `127.0.0.1:${port}`) return forbidden;
+  // The packaged app pins Host to its one port; unpackaged (no PORT) it must still be loopback.
+  if (port ? host !== `127.0.0.1:${port}` : host === null || !LOOPBACK_HOST.test(host)) return forbidden;
   if (method !== "GET") {
-    // Without PORT (not the packaged app) the request's own origin is the only one allowed.
-    const allowed = port ? `http://127.0.0.1:${port}` : new URL(request.url).origin;
+    const allowed = `http://${host}`;
     const origin = request.headers.get("origin");
     if (origin !== null && origin !== allowed) return forbidden;
   }
