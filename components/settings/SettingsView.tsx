@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AREA_IDS, AREAS, customAreaError } from "@/lib/domain/areas";
-import type { PublicSettings } from "@/lib/domain/settings";
+import { PROVIDERS, type ProviderId, type PublicSettings } from "@/lib/domain/settings";
 import type { Level } from "@/lib/domain/types";
+import ChatgptPanel from "./ChatgptPanel";
 
 type Patch = Partial<Omit<PublicSettings, "hasApiKey">> | { apiKey: string | null };
 type KeyTest =
@@ -14,6 +15,12 @@ type KeyTest =
   | { kind: "error"; message: string };
 
 const LEVELS: Level[] = ["mid", "mid-senior", "senior"];
+const PROVIDER_LABELS: Record<ProviderId, string> = {
+  demo: "Demo",
+  anthropic: "Anthropic API key",
+  "claude-code": "Claude Code",
+  chatgpt: "ChatGPT Subscription",
+};
 const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const KEY_ERRORS: Record<string, string> = {
@@ -325,6 +332,31 @@ export default function SettingsView({ initial }: { initial: PublicSettings }): 
       </Row>
 
       <Section title="AI grading" />
+      <Row title="Provider" help="Where words and grades come from." stacked>
+        <div role="group" aria-label="Provider" className="mt-3 flex flex-wrap gap-[3px] rounded-[7px] border border-line bg-panel p-[3px]">
+          {PROVIDERS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={draft.provider === p}
+              onClick={() => {
+                if (draft.provider !== p) save({ provider: p });
+              }}
+              className={`rounded-[5px] px-3 py-[5px] text-[13px] ${
+                draft.provider === p ? "bg-control-line text-ink-strong" : "text-ink-soft"
+              }`}
+            >
+              {PROVIDER_LABELS[p]}
+            </button>
+          ))}
+        </div>
+      </Row>
+      {draft.provider === "demo" && <p className="py-[18px] text-[13px] text-ink-soft">Sample words, no AI.</p>}
+      {draft.provider === "claude-code" && (
+        <p className="pt-[18px] text-[13px] text-ink-soft">Uses your local Claude Code login.</p>
+      )}
+      {draft.provider === "anthropic" && (
+        <>
       <Row title="API key" help="Stored locally on this computer." stacked>
         <div className="mt-2 text-[13px] text-ink-soft">
           {draft.hasApiKey ? "A key is saved." : "No key — the app runs in demo mode."}
@@ -372,6 +404,10 @@ export default function SettingsView({ initial }: { initial: PublicSettings }): 
         {keyTest.kind === "error" && <div className="mt-2.5 text-[13.5px] text-fail">{keyTest.message}</div>}
         </div>
       </Row>
+        </>
+      )}
+      {(draft.provider === "anthropic" || draft.provider === "claude-code") && (
+        <>
       <Row title="Model" help="Used for generating words and grading.">
         <select
           aria-label="Model"
@@ -389,6 +425,12 @@ export default function SettingsView({ initial }: { initial: PublicSettings }): 
           ))}
         </select>
       </Row>
+
+        </>
+      )}
+      {draft.provider === "chatgpt" && (
+        <ChatgptPanel model={draft.chatgptModel} onModel={(slug) => void save({ chatgptModel: slug })} />
+      )}
 
       <Section title="App" />
       <Row title="Launch at login" help="Starts quietly in the system tray.">

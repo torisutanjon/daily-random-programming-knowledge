@@ -19,7 +19,7 @@ const initial: PublicSettings = {
   stackProfile: ["React", "Jest"],
   model: "claude-opus-5-5",
   launchAtLogin: true,
-  provider: "demo",
+  provider: "anthropic",
   chatgptModel: null,
   hasApiKey: false,
 };
@@ -423,5 +423,44 @@ describe("SettingsView", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(input).toHaveValue("09:00");
     expect(puts()).toHaveLength(0);
+  });
+
+  describe("provider selector", () => {
+    const labels = ["Demo", "Anthropic API key", "Claude Code", "ChatGPT Subscription"];
+
+    it("renders four buttons and saves the chosen provider", async () => {
+      fetchMock().mockImplementation(async (url: string) =>
+        url === "/api/chatgpt" ? ok({ state: "signed_out" }) : ok({ ...initial, provider: "chatgpt" }),
+      );
+      render(<SettingsView initial={initial} />);
+      const group = screen.getByRole("group", { name: "Provider" });
+      expect(group.querySelectorAll("button")).toHaveLength(4);
+      for (const l of labels) expect(screen.getByRole("button", { name: l })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "ChatGPT Subscription" }));
+      expect(lastPut()).toEqual({ provider: "chatgpt" });
+    });
+
+    it.each([
+      ["demo", false, false, false],
+      ["anthropic", true, true, false],
+      ["claude-code", false, true, false],
+      ["chatgpt", false, false, true],
+    ] as const)("%s panel", async (provider, key, model, chatgpt) => {
+      fetchMock().mockResolvedValue(ok({ state: "signed_out" }));
+      render(<SettingsView initial={{ ...initial, provider }} />);
+      expect(!!screen.queryByLabelText("API key")).toBe(key);
+      expect(!!screen.queryByLabelText("Model")).toBe(model);
+      const button = screen.queryByRole("button", { name: "Continue with ChatGPT" });
+      if (chatgpt) expect(await screen.findByRole("button", { name: "Continue with ChatGPT" })).toBeInTheDocument();
+      else expect(button).toBeNull();
+    });
+
+    it("demo and claude-code show their help lines", () => {
+      const { unmount } = render(<SettingsView initial={{ ...initial, provider: "demo" }} />);
+      expect(screen.getByText("Sample words, no AI.")).toBeInTheDocument();
+      unmount();
+      render(<SettingsView initial={{ ...initial, provider: "claude-code" }} />);
+      expect(screen.getByText("Uses your local Claude Code login.")).toBeInTheDocument();
+    });
   });
 });
