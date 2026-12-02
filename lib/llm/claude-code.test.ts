@@ -1,6 +1,9 @@
 /** @jest-environment node */
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { ProviderError } from "./errors";
-import { claudeArgs, createClaudeCodeProvider, readEnvelope, runClaude, type RunClaude } from "./claude-code";
+import { claudeArgs, createClaudeCodeProvider, loginClaude, readEnvelope, runClaude, type RunClaude } from "./claude-code";
 import { generationPrompt, gradingPrompt } from "./prompts";
 import { generatedWordSchema, gradeSchema, type GenerateWordInput, type GradeAnswerInput } from "./types";
 
@@ -132,5 +135,43 @@ describe("runClaude", () => {
       code: 0,
       stdout: "hi",
     });
+  });
+});
+
+describe("loginClaude", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "drpk-login-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  async function script(name: string, body: string): Promise<string> {
+    const file = path.join(dir, name);
+    await writeFile(file, `#!/usr/bin/env node\n${body}\n`);
+    await chmod(file, 0o755);
+    return file;
+  }
+
+  it("resolves ok when the CLI exits 0", async () => {
+    expect(await loginClaude(await script("ok", "process.exit(0);"))).toBe("ok");
+  });
+
+  it("resolves failed when the CLI exits non-zero", async () => {
+    expect(await loginClaude(await script("bad", "process.exit(2);"))).toBe("failed");
+  });
+
+  it("resolves cli_missing when the command does not exist", async () => {
+    expect(await loginClaude(path.join(dir, "nope"))).toBe("cli_missing");
+  });
+
+  it("supersedes a login in flight", async () => {
+    const sleeper = await script("sleep", "setTimeout(() => {}, 10000);");
+    const okScript = await script("ok", "process.exit(0);");
+    const first = loginClaude(sleeper);
+    const second = loginClaude(okScript);
+    expect(await first).toBe("superseded");
+    expect(await second).toBe("ok");
   });
 });
