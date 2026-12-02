@@ -9,7 +9,10 @@ function makeData(term: string | null = "MVCC"): ShellData {
     today: { dayKey: "2026-10-08", term, progress: "" },
     openCount: 1,
     nextWord: "",
-    unfinished: [{ dayKey: "2026-10-05", term: "CRDT", when: "Mon 5 Oct", progress: "1/8" }],
+    unfinished: [
+      { id: "2026-10-05", dayKey: "2026-10-05", term: "CRDT", when: "Mon 5 Oct", progress: "1/8" },
+      { id: "2026-10-08-2", dayKey: "2026-10-08", term: "Extra", when: "Today", progress: "0/2" },
+    ],
     log: [],
   };
 }
@@ -30,6 +33,7 @@ describe("viewTitle", () => {
 
   it("titles a word by its term, falling back to Word", () => {
     expect(viewTitle("/word/2026-10-05", makeData())).toBe("CRDT");
+    expect(viewTitle("/word/2026-10-08-2", makeData())).toBe("Extra");
     expect(viewTitle("/word/2026-01-01", makeData())).toBe("Word");
   });
 });

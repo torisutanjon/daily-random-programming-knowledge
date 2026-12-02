@@ -14,6 +14,7 @@ export interface LogEntry {
 }
 
 export interface UnfinishedEntry {
+  id: string;
   dayKey: string;
   term: string;
   when: string;
@@ -48,14 +49,15 @@ function progressText(word: Word): string {
 /** The shell's view of stored data. Carries no apiKey, rubric, modelAnswer or answer text: it is sent to client components. */
 export function buildShell(words: readonly Word[], settings: Settings, now: Date): ShellData {
   const todayKey = currentDayKey(now, settings.notifyTime);
-  const todayWord = words.find((word) => word.dayKey === todayKey);
+  const todayWord = words.find((word) => word.id === todayKey);
   const fire = nextFireAt(now, settings.notifyTime);
   const nextWord = `${formatDayKey(fire) === formatDayKey(now) ? "Today" : "Tomorrow"} at ${settings.notifyTime}`;
 
   const unfinished: UnfinishedEntry[] = words
     .filter((word) => !wordProgress(word).done)
-    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+    .sort((a, b) => b.id.localeCompare(a.id))
     .map((word) => ({
+      id: word.id,
       dayKey: word.dayKey,
       term: word.term,
       when: word.dayKey === todayKey ? "Today" : formatShortDate(word.dayKey),

@@ -64,10 +64,17 @@ describe("buildShell", () => {
       revealed,
     ];
     expect(buildShell(words, defaultSettings(), NOW).unfinished).toEqual([
-      { dayKey: "2026-10-08", term: "Fixture", when: "Today", progress: "0/2" },
-      { dayKey: "2026-10-05", term: "Fixture", when: "Mon 5 Oct", progress: "0/2" },
-      { dayKey: "2026-10-04", term: "Fixture", when: "Sun 4 Oct", progress: "1/2" },
+      { id: "2026-10-08", dayKey: "2026-10-08", term: "Fixture", when: "Today", progress: "0/2" },
+      { id: "2026-10-05", dayKey: "2026-10-05", term: "Fixture", when: "Mon 5 Oct", progress: "0/2" },
+      { id: "2026-10-04", dayKey: "2026-10-04", term: "Fixture", when: "Sun 4 Oct", progress: "1/2" },
     ]);
+  });
+
+  it("lists a same-day extra with its own id, and Today stays the daily word", () => {
+    const extra = { ...makeWord("2026-10-08", "2026-10-08-2"), term: "Extra" };
+    const data = buildShell([extra, makeWord("2026-10-08")], defaultSettings(), NOW);
+    expect(data.unfinished.map((e) => e.id)).toEqual(["2026-10-08-2", "2026-10-08"]);
+    expect(data.today.term).toBe("Fixture");
   });
 
   it("logs today's attempts and reveals, newest first, capped at 8", () => {

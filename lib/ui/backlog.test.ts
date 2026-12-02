@@ -25,6 +25,12 @@ describe("buildBacklog rows", () => {
     expect(rows.map((r) => r.dayKey)).toEqual(["2026-10-07", "2026-10-06", "2026-10-05"]);
   });
 
+  it("AC4: two words from one past day are two rows with their own ids", () => {
+    const rows = build([makeWord("2026-10-07"), makeWord("2026-10-07", "2026-10-07-2")]).rows;
+    expect(rows.map((r) => r.id)).toEqual(["2026-10-07-2", "2026-10-07"]);
+    expect(rows.map((r) => r.dayKey)).toEqual(["2026-10-07", "2026-10-07"]);
+  });
+
   it("maps status: all revealed -> learned, some answered -> in-progress, none -> unanswered", () => {
     const rows = build([
       withStatuses(makeWord("2026-10-07"), "revealed", "revealed"),
