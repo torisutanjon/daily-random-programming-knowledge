@@ -94,15 +94,17 @@ describe("words", () => {
 describe("extra words", () => {
   it("AC5: fills id from the file stem for a legacy file, before and after an extra is saved", async () => {
     await mkdir(wordsDir(), { recursive: true });
-    const { id: _id, ...legacy } = word("2026-10-04");
-    const progress = { ...legacy, topics: [{ ...legacy.topics[0], questions: [{ ...legacy.topics[0].questions[0], status: "answered" as const }] }] };
+    const full = word("2026-10-04");
+    const legacy: Partial<Word> = { ...full };
+    delete legacy.id;
+    const progress = { ...legacy, topics: [{ ...full.topics[0], questions: [{ ...full.topics[0].questions[0], status: "partial" as const }] }] };
     await writeFile(path.join(wordsDir(), "2026-10-04.json"), JSON.stringify(progress));
     const repo = createRepo(dir);
     expect(await repo.getWord("2026-10-04")).toEqual({ ...progress, id: "2026-10-04" });
     await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
     const again = await repo.getWord("2026-10-04");
     expect(again?.id).toBe("2026-10-04");
-    expect(again?.topics[0].questions[0].status).toBe("answered");
+    expect(again?.topics[0].questions[0].status).toBe("partial");
   });
 
   it("nextExtraId returns the first free extra id", async () => {
