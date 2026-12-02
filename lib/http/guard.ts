@@ -13,6 +13,9 @@ export function guard(request: Request, method: "GET" | "POST" | "PUT"): Respons
   const forbidden = errorResponse(403, "forbidden", "Forbidden");
   // The packaged app pins Host to its one port; unpackaged (no PORT) it must still be loopback.
   if (port ? host !== `127.0.0.1:${port}` : host === null || !LOOPBACK_HOST.test(host)) return forbidden;
+  // Browsers label cross-site requests; same-origin fetches, navigations ("none") and Node fetch pass.
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin" && site !== "none") return forbidden;
   if (method !== "GET") {
     const allowed = `http://${host}`;
     const origin = request.headers.get("origin");

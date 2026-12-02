@@ -129,4 +129,16 @@ describe("today Host guard", () => {
     );
     expect(res.status).toBe(403);
   });
+
+  it("GET returns 403 for a cross-site request and never touches the provider", async () => {
+    delete process.env.PORT;
+    const getProvider = jest.fn();
+    jest.doMock("@/lib/llm/provider", () => ({ getProvider }));
+    const route = await import("@/app/api/today/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/today", { headers: { host: "localhost", "sec-fetch-site": "cross-site" } }),
+    );
+    expect(res.status).toBe(403);
+    expect(getProvider).not.toHaveBeenCalled();
+  });
 });

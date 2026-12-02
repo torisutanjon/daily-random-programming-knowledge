@@ -40,6 +40,21 @@ describe("guard with PORT set", () => {
   });
 });
 
+describe("guard Sec-Fetch-Site", () => {
+  beforeEach(() => {
+    delete process.env.PORT;
+  });
+  const h = (site?: string) => ({ host: "localhost:3000", ...(site ? { "sec-fetch-site": site } : {}) });
+  it.each([["cross-site"], ["same-site"]])("403s %s on GET and POST", (site) => {
+    expect(guard(req(h(site)), "GET")?.status).toBe(403);
+    expect(guard(req(h(site)), "POST")?.status).toBe(403);
+  });
+  it.each([["same-origin"], ["none"], [undefined]])("allows %s", (site) => {
+    expect(guard(req(h(site)), "GET")).toBeNull();
+    expect(guard(req(h(site)), "POST")).toBeNull();
+  });
+});
+
 describe("guard without PORT", () => {
   beforeEach(() => {
     delete process.env.PORT;
