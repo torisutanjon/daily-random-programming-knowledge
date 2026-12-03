@@ -1,5 +1,6 @@
 import { NotFoundError, questionService } from "@/lib/services/questions";
-import { WORD_ID } from "@/lib/store/repo";
+import { currentDayKey } from "@/lib/domain/day";
+import { createRepo, getDataDir, WORD_ID } from "@/lib/store/repo";
 import { guard } from "@/lib/http/guard";
 
 function errorResponse(status: number, code: string, message: string): Response {
@@ -12,6 +13,10 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/wo
   const { id } = await params;
   if (!WORD_ID.test(id)) return errorResponse(400, "invalid_request", "Invalid word id");
   try {
+    const settings = await createRepo(getDataDir()).getSettings();
+    if (id === currentDayKey(new Date(), settings.notifyTime)) {
+      return errorResponse(409, "current_word", "Today's word can't be deleted.");
+    }
     await questionService().deleteWord(id);
     return new Response(null, { status: 204 });
   } catch (error) {

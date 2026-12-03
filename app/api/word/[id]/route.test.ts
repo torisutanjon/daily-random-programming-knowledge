@@ -2,6 +2,8 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { currentDayKey } from "@/lib/domain/day";
+import { defaultSettings } from "@/lib/domain/settings";
 import { createRepo } from "@/lib/store/repo";
 import { makeWord } from "@/lib/test-utils/word";
 
@@ -54,5 +56,15 @@ describe("DELETE /api/word/[id]", () => {
     const response = await del(DAY, { origin: "http://evil.example" });
     expect(response.status).toBe(403);
     expect(await files()).toEqual([`${DAY}.json`]);
+  });
+
+  it("DRPK-031: refuses to delete today's word", async () => {
+    const today = currentDayKey(new Date(), defaultSettings().notifyTime);
+    const stored = makeWord(today);
+    await createRepo(dir).saveWord(stored);
+    const response = await del(today);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("current_word");
+    expect(await createRepo(dir).getWord(today)).toEqual(stored);
   });
 });
