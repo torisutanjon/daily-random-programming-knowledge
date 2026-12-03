@@ -12,6 +12,7 @@ import { FAKE_WORDS } from "../llm/fake-words";
 import type { GeneratedWord, LlmProvider } from "../llm/types";
 import type { Word } from "../domain/types";
 import { createRepo } from "../store/repo";
+import { makeWord as makeWordFixture } from "../test-utils/word";
 import { createTodayService, GenerationError } from "./today";
 
 let dir: string;
@@ -469,5 +470,24 @@ describe("DRPK-032 replace the demo word", () => {
     await repo.saveSettings(realSettings);
     expect(await service.getToday({ unattended: true })).toEqual(original);
     expect(stub.calls()).toBe(0);
+  });
+});
+
+describe("DRPK-031 AC5: no automatic deletion", () => {
+  it("DRPK-031 getToday on a later day keeps every past word", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord({ ...makeWordFixture("2026-10-01"), term: "Old1" });
+    await repo.saveWord({ ...makeWordFixture("2026-10-02"), term: "Old2" });
+    await repo.saveWord({ ...makeWordFixture("2026-10-02", "2026-10-02-2"), term: "Old3" });
+    const service = createTodayService({
+      repo,
+      getProvider: () => ({ llm: stubProvider([validWord("Fresh")]).llm, name: "fake" }),
+      now: () => new Date(2026, 9, 9, 10, 0),
+      rng: () => 0,
+    });
+    await service.getToday();
+    const ids = (await repo.listWords()).map((w) => w.id);
+    expect(ids).toEqual(expect.arrayContaining(["2026-10-01", "2026-10-02", "2026-10-02-2"]));
+    expect(ids).toHaveLength(4);
   });
 });
