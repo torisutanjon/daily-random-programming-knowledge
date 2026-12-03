@@ -4,6 +4,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { currentWord } from "../domain/current";
 import { pickArea } from "../domain/coverage";
 import { defaultSettings } from "../domain/settings";
 import { createFakeProvider } from "../llm/fake";
@@ -261,24 +262,21 @@ describe("addWord", () => {
     expect(await repo.listWords()).toHaveLength(2);
   });
 
-  it("AC2: a manual word never blocks or duplicates the daily word", async () => {
+  it("addWord on an empty day: the manual word becomes current and getToday creates no second word", async () => {
     const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta")] });
     const manual = await service.addWord();
-    const a = await service.getToday({ unattended: true });
-    const b = await service.getToday({ unattended: true });
-    expect(a.id).toBe(DAY);
-    expect(b).toEqual(a);
-    const all = await repo.listWords();
-    expect(all).toHaveLength(2);
-    expect(all.map((w) => w.id)).toContain(manual.id);
-    expect(all.filter((w) => w.id === DAY)).toHaveLength(1);
+    const today = await service.getToday({ unattended: true });
+    expect(today.id).toBe(manual.id);
+    expect(await repo.listWords()).toHaveLength(1);
   });
 
-  it("AC2: addWord and getToday started together both save a word", async () => {
+  it("addWord and getToday started together: getToday returns the current word", async () => {
     const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta")] });
-    await Promise.all([service.addWord(), service.getToday()]);
-    const ids = (await repo.listWords()).map((w) => w.id).sort();
-    expect(ids).toEqual([DAY, `${DAY}-2`]);
+    const [, got] = await Promise.all([service.addWord(), service.getToday()]);
+    const all = await repo.listWords();
+    expect([1, 2]).toContain(all.length);
+    expect(all.map((w) => w.id)).toContain(got.id);
+    expect((await service.getToday()).id).toBe(currentWord(all, DAY)?.id);
   });
 
   it("AC3: unattended getToday is refused for chatgpt, but addWord works", async () => {
@@ -298,5 +296,46 @@ describe("addWord", () => {
     expect(await repo.listWords()).toEqual(before);
     await service.addWord();
     expect(await repo.listWords()).toHaveLength(before.length + 1);
+  });
+});
+
+describe("DRPK-030 swap current word", () => {
+  const DAY = "2026-10-04";
+
+  it("DRPK-030 AC1: after addWord, getToday returns the new word", async () => {
+    const { service } = makeService({ results: [validWord("Alpha"), validWord("Beta")] });
+    const a = await service.getToday();
+    const b = await service.addWord();
+    const current = await service.getToday();
+    expect(current.term).toBe("Beta");
+    expect(current.id).toBe(b.id);
+    expect(current.id).not.toBe(a.id);
+  });
+
+  it("DRPK-030 AC3: repeated swaps survive a reload", async () => {
+    const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta"), validWord("Gamma")] });
+    await service.getToday();
+    await service.addWord();
+    const c = await service.addWord();
+    const reloaded = createTodayService({
+      repo,
+      getProvider: () => ({ llm: stubProvider([validWord("Unused")]).llm, name: "fake" }),
+      now: () => new Date(2026, 9, 4, 10, 0),
+      rng: () => 0,
+    });
+    const current = await reloaded.getToday();
+    expect(current.term).toBe("Gamma");
+    expect(current.id).toBe(c.id);
+    expect(current.dayKey).toBe(DAY);
+  });
+
+  it("DRPK-030 AC4: a failed addWord leaves the current word", async () => {
+    const { repo, service } = makeService({ results: [validWord("Alpha"), validWord("Beta"), { term: "" }] });
+    await service.getToday();
+    const b = await service.addWord();
+    const before = await repo.listWords();
+    await expect(service.addWord()).rejects.toBeInstanceOf(GenerationError);
+    expect((await service.getToday()).id).toBe(b.id);
+    expect(await repo.listWords()).toHaveLength(before.length);
   });
 });

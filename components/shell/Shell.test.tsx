@@ -10,7 +10,7 @@ jest.mock("next/navigation", () => ({
 function makeData(overrides: Partial<ShellData> = {}): ShellData {
   return {
     demo: true,
-    today: { dayKey: "2026-10-08", term: "MVCC", progress: "3/10" },
+    today: { id: "2026-10-08", dayKey: "2026-10-08", term: "MVCC", progress: "3/10" },
     openCount: 2,
     nextWord: "Tomorrow at 09:00",
     unfinished: [

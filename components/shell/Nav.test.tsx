@@ -7,7 +7,7 @@ jest.mock("next/navigation", () => ({ usePathname: jest.fn() }));
 
 const data: ShellData = {
   demo: false,
-  today: { dayKey: "2026-10-08", term: "MVCC", progress: "3/10" },
+  today: { id: "2026-10-08", dayKey: "2026-10-08", term: "MVCC", progress: "3/10" },
   openCount: 2,
   nextWord: "Tomorrow at 09:00",
   unfinished: [],

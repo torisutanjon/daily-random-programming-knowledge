@@ -1,3 +1,4 @@
+import { currentWord } from "@/lib/domain/current";
 import { currentDayKey, nextFireAt } from "@/lib/domain/day";
 import { CorruptFileError, createRepo, getDataDir } from "@/lib/store/repo";
 import { guard } from "@/lib/http/guard";
@@ -14,10 +15,10 @@ export async function GET(request: Request): Promise<Response> {
     const settings = await repo.getSettings();
     const now = new Date();
     const dayKey = currentDayKey(now, settings.notifyTime);
-    const word = await repo.getWord(dayKey);
+    const daily = await repo.getWord(dayKey); // throws CorruptFileError on a bad daily file
     return Response.json({
       dayKey,
-      hasWord: word !== null,
+      hasWord: daily !== null || currentWord(await repo.listWords(), dayKey) !== undefined,
       nextFireAt: nextFireAt(now, settings.notifyTime).toISOString(),
       launchAtLogin: settings.launchAtLogin,
       unattended: settings.provider !== "chatgpt",

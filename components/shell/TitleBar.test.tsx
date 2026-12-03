@@ -6,7 +6,7 @@ jest.mock("next/navigation", () => ({ usePathname: jest.fn(() => "/") }));
 function makeData(term: string | null = "MVCC"): ShellData {
   return {
     demo: false,
-    today: { dayKey: "2026-10-08", term, progress: "" },
+    today: { id: "2026-10-08", dayKey: "2026-10-08", term, progress: "" },
     openCount: 1,
     nextWord: "",
     unfinished: [
