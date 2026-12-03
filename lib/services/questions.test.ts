@@ -293,3 +293,41 @@ describe("two words on one day (AC4)", () => {
     expect(stored.topics[1].questions[0].attempts).toHaveLength(1);
   });
 });
+
+describe("DRPK-031 deleteWord", () => {
+  it("DRPK-031 removes the word", async () => {
+    const { repo, service } = await setup([pass]);
+    await service.deleteWord(DAY);
+    expect(await repo.getWord(DAY)).toBeNull();
+  });
+
+  it("DRPK-031 rejects NotFoundError for a missing word", async () => {
+    const { service } = await setup([pass]);
+    await expect(service.deleteWord("2026-10-02")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("DRPK-031 an in-flight answer fails NotFoundError and does not recreate the file", async () => {
+    const repo = createRepo(dir);
+    const word = makeWord(DAY);
+    await repo.saveWord(word);
+    let release!: (value: unknown) => void;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const llm: LlmProvider = {
+      async generateWord() {
+        throw new Error("unused");
+      },
+      async gradeAnswer() {
+        return (await gate) as Awaited<ReturnType<LlmProvider["gradeAnswer"]>>;
+      },
+    };
+    const service = createQuestionService({ repo, getProvider: () => ({ llm, name: "fake" }), now: () => NOW });
+    const pending = service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const settled = pending.catch((e: unknown) => e);
+    await service.deleteWord(DAY);
+    release(pass);
+    expect(await settled).toBeInstanceOf(NotFoundError);
+    expect(await repo.getWord(DAY)).toBeNull();
+  });
+});

@@ -7,7 +7,7 @@ function errorResponse(status: number, code: string, message: string): Response 
 const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 /** CSRF + DNS-rebinding guard for the API routes. null = allowed; else a 403 Response. */
-export function guard(request: Request, method: "GET" | "POST" | "PUT"): Response | null {
+export function guard(request: Request, method: "GET" | "POST" | "PUT" | "DELETE"): Response | null {
   const port = process.env.PORT;
   const host = request.headers.get("host");
   const forbidden = errorResponse(403, "forbidden", "Forbidden");

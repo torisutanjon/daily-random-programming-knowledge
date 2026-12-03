@@ -225,3 +225,24 @@ describe("getDataDir", () => {
     expect(getDataDir()).toBe(path.resolve(".data"));
   });
 });
+
+describe("DRPK-031 deleteWord", () => {
+  it("DRPK-031 removes <id>.json and returns true, leaving a same-day sibling intact", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord(word("2026-10-01"));
+    await repo.saveWord(word("2026-10-01", "Extra", "2026-10-01-2"));
+    expect(await repo.deleteWord("2026-10-01-2")).toBe(true);
+    expect(await repo.getWord("2026-10-01-2")).toBeNull();
+    expect(await repo.getWord("2026-10-01")).toEqual(word("2026-10-01"));
+    expect(await repo.deleteWord("2026-10-01")).toBe(true);
+    expect(await repo.listWords()).toEqual([]);
+  });
+
+  it("DRPK-031 returns false for a missing id", async () => {
+    expect(await createRepo(dir).deleteWord("2026-10-01")).toBe(false);
+  });
+
+  it("DRPK-031 throws for an invalid id", async () => {
+    await expect(createRepo(dir).deleteWord("../x")).rejects.toThrow("Invalid word id");
+  });
+});
