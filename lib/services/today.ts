@@ -15,7 +15,7 @@ export interface TodayDeps {
 }
 
 export interface TodayService {
-  /** unattended: nobody is present, so a ChatGPT word is never generated (a stored word is still returned). */
+  /** unattended: nobody is present, so a ChatGPT word is never generated (a stored word is still returned), and a stored demo word is replaced by a real one on the next attended load once a real provider is set. */
   getToday(options?: { unattended?: boolean }): Promise<Word>;
   /** A user click: always attended. Saves a new word for the current day, which becomes the current word; the previous one moves to Backlog. */
   addWord(): Promise<Word>;
@@ -79,9 +79,11 @@ export function createTodayService(deps: TodayDeps): TodayService {
   async function generate(dayKey: string, settings: Settings, unattended: boolean): Promise<Word> {
     const daily = await repo.getWord(dayKey); // throws CorruptFileError on a bad daily file
     const existing = currentWord(await repo.listWords(), dayKey) ?? daily;
-    if (existing) return existing;
+    // A demo word gives way to a real provider, but only with someone present to wait for it.
+    const replaceDemo = existing?.provider === "fake" && !unattended && getProvider(settings).name !== "fake";
+    if (existing && !replaceDemo) return existing;
     if (unattended && settings.provider === "chatgpt") throw new GenerationError("attended_only");
-    return createWord(dayKey, dayKey, settings);
+    return createWord(dayKey, existing?.id ?? dayKey, settings);
   }
 
   async function createWord(dayKey: string, id: string, settings: Settings): Promise<Word> {
