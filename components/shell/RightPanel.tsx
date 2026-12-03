@@ -23,7 +23,7 @@ export default function RightPanel({ data }: { data: ShellData }): React.ReactEl
           data.unfinished.map((entry) => (
             <Link
               key={entry.id}
-              href={entry.id === data.today.dayKey ? "/" : `/word/${entry.id}`}
+              href={entry.id === data.today.id ? "/" : `/word/${entry.id}`}
               className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md hover:bg-hover"
             >
               <span className="min-w-0">

@@ -117,11 +117,14 @@ export function createRepo(dataDir: string): Repo {
 
     async nextExtraId(dayKey) {
       if (!DAY_KEY.test(dayKey)) throw new Error(`Invalid dayKey: ${dayKey}`);
-      const names = new Set(await wordNames());
-      for (let n = 2; n < 1000; n++) {
-        if (!names.has(`${dayKey}-${n}.json`)) return `${dayKey}-${n}`;
+      const prefix = `${dayKey}-`;
+      let max = 1;
+      for (const name of await wordNames()) {
+        const match = name.startsWith(prefix) ? /^(\d+)\.json$/.exec(name.slice(prefix.length)) : null;
+        if (match) max = Math.max(max, Number(match[1]));
       }
-      throw new Error("Too many words for one day");
+      if (max + 1 >= 1000) throw new Error("Too many words for one day");
+      return `${prefix}${max + 1}`;
     },
 
     async getSettings() {

@@ -114,6 +114,14 @@ describe("extra words", () => {
     expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-3");
   });
 
+  it("DRPK-030: nextExtraId ranks above the highest existing extra, even after a gap", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord(word("2026-10-04"));
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-3"));
+    expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-4");
+    expect(await createRepo(await mkdtemp(path.join(os.tmpdir(), "drpk-repo-"))).nextExtraId("2026-10-04")).toBe("2026-10-04-2");
+  });
+
   it("saves an extra under <id>.json and lists it with the daily word", async () => {
     const repo = createRepo(dir);
     await repo.saveWord(word("2026-10-04"));
