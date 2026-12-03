@@ -46,9 +46,9 @@ export default function RightPanel({ data }: { data: ShellData }): React.ReactEl
           <p className="px-2 text-sm text-ink-faint">No answers yet today.</p>
         ) : (
           data.log.map((entry, index) => (
-            <div key={`${entry.time}-${index}`} className="grid grid-cols-[40px_1fr] gap-2 px-2 py-1.5 text-[12.5px]">
+            <div key={`${entry.time}-${index}`} className="grid grid-cols-[40px_minmax(0,1fr)] gap-2 px-2 py-1.5 text-[12.5px]">
               <span className="font-mono text-ink-faint">{entry.time}</span>
-              <span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className={verdictClass[entry.verdict]}>{entry.label}</span>
                 <span className="text-ink-soft"> · {entry.topic}</span>
               </span>
