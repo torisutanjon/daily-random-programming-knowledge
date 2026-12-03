@@ -1,3 +1,6 @@
+const refresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -53,6 +56,54 @@ function makeData(overrides: Partial<BacklogData> = {}): BacklogData {
     ...overrides,
   };
 }
+
+beforeEach(() => {
+  refresh.mockClear();
+  jest.restoreAllMocks();
+});
+
+describe("DRPK-031 delete", () => {
+  it("DRPK-031 each row has a Delete <term> button", () => {
+    render(<BacklogView data={makeData()} />);
+    expect(screen.getByRole("button", { name: "Delete Backpressure" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Idempotency keys" })).toBeInTheDocument();
+  });
+
+  it("DRPK-031 confirm text names the term; cancel sends nothing", async () => {
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+    render(<BacklogView data={makeData()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete Backpressure" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Backpressure"));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("permanently removed"));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("DRPK-031 confirm sends DELETE then refreshes", async () => {
+    jest.spyOn(window, "confirm").mockReturnValue(true);
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+    global.fetch = fetchMock;
+    render(<BacklogView data={makeData()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete Backpressure" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/word/2026-10-07", { method: "DELETE" });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("DRPK-031 a failed delete shows an alert and does not refresh", async () => {
+    jest.spyOn(window, "confirm").mockReturnValue(true);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: { code: "not_found", message: "Word not found" } }),
+    });
+    render(<BacklogView data={makeData()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete Backpressure" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Word not found");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
 
 describe("BacklogView", () => {
   it("shows the heading and subtitle", () => {

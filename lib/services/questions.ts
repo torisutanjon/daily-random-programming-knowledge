@@ -42,6 +42,7 @@ export interface RevealInput {
 export interface QuestionService {
   answer(input: AnswerInput): Promise<PublicQuestion>;
   reveal(input: RevealInput): Promise<PublicQuestion>;
+  deleteWord(id: string): Promise<void>;
 }
 
 function findQuestion(word: Word, questionId: string): Question {
@@ -106,12 +107,17 @@ export function createQuestionService(deps: QuestionDeps): QuestionService {
         return sanitizeQuestion(question);
       });
     },
+    deleteWord(id) {
+      return withWordLock(id, async () => {
+        if (!(await repo.deleteWord(id))) throw new NotFoundError("Word not found");
+      });
+    },
   };
 }
 
 let instance: QuestionService | undefined;
 
-/** One service per server process, shared by /api/answer and /api/reveal so they share one write lock. */
+/** One service per server process, shared by /api/answer, /api/reveal and the delete route so they share one write lock. */
 export function questionService(): QuestionService {
   instance ??= createQuestionService({ repo: createRepo(getDataDir()), getProvider, now: () => new Date() });
   return instance;
