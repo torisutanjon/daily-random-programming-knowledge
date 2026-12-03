@@ -80,10 +80,10 @@ describe("GET /api/schedule", () => {
     expect(body.dayKey).toBe("2026-10-08");
   });
 
-  it("AC2/AC3: an extra word alone does not count as today's word", async () => {
+  it("DRPK-030: an extra word alone counts as today's current word", async () => {
     await createRepo(dir).saveWord(makeWord("2026-10-08", "2026-10-08-2"));
     const body: ScheduleBody = await (await get()).json();
-    expect(body.hasWord).toBe(false);
+    expect(body.hasWord).toBe(true);
   });
 
   it("honours the saved notifyTime and launchAtLogin", async () => {
