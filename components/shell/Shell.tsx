@@ -12,13 +12,17 @@ export default function Shell({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="h-screen min-h-[640px] flex flex-col bg-canvas overflow-hidden">
+    <div className="h-screen flex flex-col bg-canvas overflow-hidden">
       <RefreshOnFocus />
       <TitleBar data={data} />
       <div className="flex-1 flex min-h-0">
         <Nav data={data} />
-        <main className="flex-1 min-w-0 overflow-auto">{children}</main>
-        <RightPanel data={data} />
+        <div className="flex-1 min-w-0 overflow-y-auto">
+          <div className="min-h-full flex flex-col xl:flex-row">
+            <main className="flex-1 min-w-0">{children}</main>
+            <RightPanel data={data} />
+          </div>
+        </div>
       </div>
     </div>
   );
