@@ -108,4 +108,24 @@ describe("Shell", () => {
     renderShell();
     expect(within(screen.getByRole("main")).getByText("child content")).toBeInTheDocument();
   });
+
+  it("has exactly one vertical scroll region holding the view, Unfinished and Log", () => {
+    const { container } = renderShell();
+    const scrollers = Array.from(container.querySelectorAll("*")).filter((el) =>
+      /\boverflow(-y)?-auto\b/.test(el.getAttribute("class") ?? ""),
+    ) as HTMLElement[];
+    expect(scrollers).toHaveLength(1);
+    const region = scrollers[0];
+    expect(within(region).getByText("child content")).toBeInTheDocument();
+    expect(within(region).getByRole("region", { name: "Unfinished" })).toBeInTheDocument();
+    expect(within(region).getByRole("region", { name: "Log" })).toBeInTheDocument();
+  });
+
+  it("does not force a minimum height taller than the window", () => {
+    const { container } = renderShell();
+    const forced = Array.from(container.querySelectorAll("*")).filter((el) =>
+      /\bmin-h-\[/.test(el.getAttribute("class") ?? ""),
+    );
+    expect(forced).toHaveLength(0);
+  });
 });

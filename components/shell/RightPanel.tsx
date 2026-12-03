@@ -12,8 +12,8 @@ const headingClass = "text-[11px] text-ink-faint uppercase tracking-[.08em] px-2
 
 export default function RightPanel({ data }: { data: ShellData }): React.ReactElement {
   return (
-    <aside className="w-[272px] flex-none bg-panel border-l border-line flex flex-col min-h-0">
-      <section aria-labelledby="unfinished-heading" className="flex-1 min-h-0 overflow-auto px-3.5 py-[18px]">
+    <aside className="flex-none flex flex-col bg-panel border-t border-line xl:w-[272px] xl:border-t-0 xl:border-l">
+      <section aria-labelledby="unfinished-heading" className="px-3.5 py-[18px]">
         <h2 id="unfinished-heading" className={headingClass}>
           Unfinished
         </h2>
@@ -37,7 +37,7 @@ export default function RightPanel({ data }: { data: ShellData }): React.ReactEl
       </section>
       <section
         aria-labelledby="log-heading"
-        className="flex-1 min-h-0 overflow-auto px-3.5 py-[18px] border-t border-line"
+        className="px-3.5 py-[18px] border-t border-line"
       >
         <h2 id="log-heading" className={headingClass}>
           Log
