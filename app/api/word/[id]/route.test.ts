@@ -67,4 +67,25 @@ describe("DELETE /api/word/[id]", () => {
     expect((await response.json()).error.code).toBe("current_word");
     expect(await createRepo(dir).getWord(today)).toEqual(stored);
   });
+
+  it("DRPK-032: refuses to delete the current extra word", async () => {
+    const today = currentDayKey(new Date(), defaultSettings().notifyTime);
+    const extraId = `${today}-2`;
+    await createRepo(dir).saveWord(makeWord(today));
+    await createRepo(dir).saveWord(makeWord(today, extraId));
+    const response = await del(extraId);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("current_word");
+    expect(await createRepo(dir).getWord(extraId)).not.toBeNull();
+  });
+
+  it("DRPK-032: deletes a replaced daily word", async () => {
+    const today = currentDayKey(new Date(), defaultSettings().notifyTime);
+    const extraId = `${today}-2`;
+    await createRepo(dir).saveWord(makeWord(today));
+    await createRepo(dir).saveWord(makeWord(today, extraId));
+    const response = await del(today);
+    expect(response.status).toBe(204);
+    expect(await createRepo(dir).getWord(extraId)).not.toBeNull();
+  });
 });
