@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { defaultSettings, migrateSettings, type Settings } from "../domain/settings";
 import type { Word } from "../domain/types";
@@ -21,6 +21,8 @@ export interface Repo {
   getWord(id: string): Promise<Word | null>;
   /** Writes <word.id>.json. */
   saveWord(word: Word): Promise<void>;
+  /** Removes <id>.json. false when it was already gone. Deletes by full id only. */
+  deleteWord(id: string): Promise<boolean>;
   /** Daily words and extras, newest first. */
   listWords(): Promise<Word[]>;
   /** First free "<dayKey>-<n>", n >= 2. */
@@ -92,6 +94,16 @@ export function createRepo(dataDir: string): Repo {
 
     async saveWord(word) {
       await writeJsonAtomic(wordFile(word.id), word);
+    },
+
+    async deleteWord(id) {
+      try {
+        await unlink(wordFile(id));
+        return true;
+      } catch (error) {
+        if (isMissing(error)) return false;
+        throw error;
+      }
     },
 
     async listWords() {
