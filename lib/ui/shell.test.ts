@@ -29,11 +29,13 @@ describe("buildShell", () => {
   it("describes today's word and progress", () => {
     const word = learn(makeWord("2026-10-08"), 1);
     expect(buildShell([word], defaultSettings(), NOW).today).toEqual({
+      id: "2026-10-08",
       dayKey: "2026-10-08",
       term: "Fixture",
       progress: "1/2",
     });
     expect(buildShell([], defaultSettings(), NOW).today).toEqual({
+      id: null,
       dayKey: "2026-10-08",
       term: null,
       progress: "",
@@ -70,11 +72,11 @@ describe("buildShell", () => {
     ]);
   });
 
-  it("lists a same-day extra with its own id, and Today stays the daily word", () => {
+  it("lists a same-day extra with its own id, and Today is the extra", () => {
     const extra = { ...makeWord("2026-10-08", "2026-10-08-2"), term: "Extra" };
     const data = buildShell([extra, makeWord("2026-10-08")], defaultSettings(), NOW);
     expect(data.unfinished.map((e) => e.id)).toEqual(["2026-10-08-2", "2026-10-08"]);
-    expect(data.today.term).toBe("Fixture");
+    expect(data.today.term).toBe("Extra");
   });
 
   it("logs today's attempts and reveals, newest first, capped at 8", () => {
@@ -108,5 +110,18 @@ describe("buildShell", () => {
     for (const secret of ["sk-test", "secret answer", "Point 1", "Answer 1"]) {
       expect(json).not.toContain(secret);
     }
+  });
+});
+
+describe("DRPK-030 buildShell today", () => {
+  it("DRPK-030: today is the newest same-day word", () => {
+    const b = { ...makeWord("2026-10-08", "2026-10-08-1"), term: "Newer" };
+    const data = buildShell([makeWord("2026-10-08"), b], defaultSettings(), NOW);
+    expect(data.today).toMatchObject({ id: "2026-10-08-1", term: "Newer" });
+  });
+
+  it("DRPK-030: a replaced same-day word counts as open", () => {
+    const b = makeWord("2026-10-08", "2026-10-08-1");
+    expect(buildShell([makeWord("2026-10-08"), b], defaultSettings(), NOW).openCount).toBe(1);
   });
 });

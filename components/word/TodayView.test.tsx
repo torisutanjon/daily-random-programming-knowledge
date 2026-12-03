@@ -41,7 +41,7 @@ beforeEach(() => {
 describe("TodayView", () => {
   it("shows the generating state while pending", () => {
     (global.fetch as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
-    const { container } = render(<TodayView dayKey="2026-10-07" demo={false} extras={[]} />);
+    const { container } = render(<TodayView dayKey="2026-10-07" demo={false} />);
     expect(screen.getByText("Creating today's word")).toBeInTheDocument();
     expect(screen.getByText("Wed 7 Oct 2026")).toBeInTheDocument();
     const lines = container.querySelectorAll("[data-skeleton]");
@@ -53,7 +53,7 @@ describe("TodayView", () => {
 
   it("shows the word on success", async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce(jsonResponse(200, word));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     expect(await screen.findByRole("heading", { level: 1, name: "Circuit breaker" })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith("/api/today");
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -66,7 +66,7 @@ describe("TodayView", () => {
         jsonResponse(502, errorBody("provider_unavailable", "Claude is unavailable right now — try again.")),
       )
       .mockResolvedValueOnce(jsonResponse(200, word));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
 
     expect(await screen.findByText("Couldn't create today's word")).toBeInTheDocument();
     expect(screen.getByText("Claude is unavailable right now — try again.")).toBeInTheDocument();
@@ -81,26 +81,26 @@ describe("TodayView", () => {
 
   it("offers Open Settings for invalid_key", async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce(jsonResponse(502, errorBody("invalid_key", "Bad key.")));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     expect(await screen.findByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/settings");
   });
 
   it("reports a network failure", async () => {
     (global.fetch as jest.Mock).mockRejectedValueOnce(new TypeError("offline"));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     expect(await screen.findByText("Couldn't reach drpk — try again.")).toBeInTheDocument();
     expect(screen.getByText("network")).toBeInTheDocument();
   });
 
   it("shows the demo note only in demo mode", async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce(jsonResponse(200, word));
-    const { unmount } = render(<TodayView dayKey="2026-10-08" demo extras={[]} />);
+    const { unmount } = render(<TodayView dayKey="2026-10-08" demo />);
     expect(await screen.findByText("Demo mode")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add an API key" })).toHaveAttribute("href", "/settings");
     unmount();
 
     (global.fetch as jest.Mock).mockResolvedValueOnce(jsonResponse(200, word));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText("Demo mode")).not.toBeInTheDocument();
   });
@@ -112,7 +112,7 @@ describe("TodayView", () => {
         errorBody("provider_rejected", "Claude rejected the request — check the model in Settings."),
       ),
     );
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     expect(
       await screen.findByText("Claude rejected the request — check the model in Settings."),
     ).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("TodayView", () => {
     });
 
     it("visible at mount fetches once", async () => {
-      render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+      render(<TodayView dayKey="2026-10-08" demo={false} />);
       await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
       setVisibility("visible");
       expect(todayCalls()).toBe(1);
@@ -147,7 +147,7 @@ describe("TodayView", () => {
 
     it("hidden at mount does not fetch until visible, then fetches once", async () => {
       visibility = "hidden";
-      render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+      render(<TodayView dayKey="2026-10-08" demo={false} />);
       setVisibility("hidden");
       expect(todayCalls()).toBe(0);
       setVisibility("visible");
@@ -158,7 +158,7 @@ describe("TodayView", () => {
 
     it("unmounting while hidden never fetches", () => {
       visibility = "hidden";
-      const { unmount } = render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+      const { unmount } = render(<TodayView dayKey="2026-10-08" demo={false} />);
       unmount();
       setVisibility("visible");
       expect(todayCalls()).toBe(0);
@@ -177,25 +177,6 @@ describe("TodayView — Generate new word", () => {
     );
   }
 
-  it("AC1: adds a link to the new word without leaving the daily word", async () => {
-    const user = userEvent.setup();
-    mockApi(() => Promise.resolve(jsonResponse(201, extra)));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
-    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
-    await user.click(screen.getByRole("button", { name: "Generate new word" }));
-    expect(await screen.findByRole("link", { name: "Bulkhead" })).toHaveAttribute("href", "/word/2026-10-08-2");
-    expect(posts()).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1, name: "Circuit breaker" })).toBeInTheDocument();
-  });
-
-  it("lists existing extras under More words today", async () => {
-    mockApi(() => new Promise(() => {}));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[{ id: "2026-10-08-2", term: "Bulkhead" }]} />);
-    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
-    expect(screen.getByText("More words today")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Bulkhead" })).toHaveAttribute("href", "/word/2026-10-08-2");
-  });
-
   it("AC6: shows the error, adds nothing, and Retry adds exactly one word", async () => {
     const user = userEvent.setup();
     let attempt = 0;
@@ -204,25 +185,42 @@ describe("TodayView — Generate new word", () => {
         attempt++ === 0 ? jsonResponse(502, errorBody("provider_unavailable", "X")) : jsonResponse(201, extra),
       ),
     );
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
     await user.click(screen.getByRole("button", { name: "Generate new word" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("X");
     expect(alert).toHaveTextContent("provider_unavailable");
-    expect(screen.queryByRole("link", { name: "Bulkhead" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Circuit breaker" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findAllByRole("link", { name: "Bulkhead" })).toHaveLength(1);
+    expect(await screen.findByRole("heading", { level: 1, name: "Bulkhead" })).toBeInTheDocument();
+    expect(posts()).toHaveLength(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("disables the button while the POST is pending", async () => {
     const user = userEvent.setup();
     mockApi(() => new Promise(() => {}));
-    render(<TodayView dayKey="2026-10-08" demo={false} extras={[]} />);
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
     await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
     await user.click(screen.getByRole("button", { name: "Generate new word" }));
     expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
     expect(posts()).toHaveLength(1);
+  });
+});
+
+describe("DRPK-030 TodayView swap", () => {
+  it("DRPK-030 AC1: a generated word replaces the main card", async () => {
+    const user = userEvent.setup();
+    const next: PublicWord = { ...word, id: "2026-10-08-1", term: "Bulkhead" };
+    (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === "POST" ? jsonResponse(201, next) : jsonResponse(200, word)),
+    );
+    render(<TodayView dayKey="2026-10-08" demo={false} />);
+    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+    await user.click(screen.getByRole("button", { name: "Generate new word" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Bulkhead" })).toBeInTheDocument();
+    expect(screen.queryByText("Circuit breaker")).not.toBeInTheDocument();
+    expect(screen.queryByText("More words today")).not.toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { currentWord } from "@/lib/domain/current";
 import { currentDayKey, formatDayKey, nextFireAt } from "@/lib/domain/day";
 import type { Settings } from "@/lib/domain/settings";
 import { wordProgress } from "@/lib/domain/status";
@@ -23,7 +24,7 @@ export interface UnfinishedEntry {
 
 export interface ShellData {
   demo: boolean;
-  today: { dayKey: string; term: string | null; progress: string };
+  today: { id: string | null; dayKey: string; term: string | null; progress: string };
   openCount: number;
   nextWord: string;
   unfinished: UnfinishedEntry[];
@@ -49,7 +50,7 @@ function progressText(word: Word): string {
 /** The shell's view of stored data. Carries no apiKey, rubric, modelAnswer or answer text: it is sent to client components. */
 export function buildShell(words: readonly Word[], settings: Settings, now: Date): ShellData {
   const todayKey = currentDayKey(now, settings.notifyTime);
-  const todayWord = words.find((word) => word.id === todayKey);
+  const todayWord = currentWord(words, todayKey);
   const fire = nextFireAt(now, settings.notifyTime);
   const nextWord = `${formatDayKey(fire) === formatDayKey(now) ? "Today" : "Tomorrow"} at ${settings.notifyTime}`;
 
@@ -94,8 +95,8 @@ export function buildShell(words: readonly Word[], settings: Settings, now: Date
 
   return {
     demo: settings.provider === "demo" || (settings.provider === "anthropic" && settings.apiKey === null),
-    today: { dayKey: todayKey, term: todayWord?.term ?? null, progress: todayWord ? progressText(todayWord) : "" },
-    openCount: unfinished.filter((entry) => entry.dayKey !== todayKey).length,
+    today: { id: todayWord?.id ?? null, dayKey: todayKey, term: todayWord?.term ?? null, progress: todayWord ? progressText(todayWord) : "" },
+    openCount: unfinished.filter((entry) => entry.id !== todayWord?.id).length,
     nextWord,
     unfinished,
     log,

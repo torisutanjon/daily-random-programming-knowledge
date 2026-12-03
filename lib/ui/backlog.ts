@@ -1,4 +1,5 @@
 import { AREAS } from "@/lib/domain/areas";
+import { currentWord } from "@/lib/domain/current";
 import { currentDayKey } from "@/lib/domain/day";
 import type { Settings } from "@/lib/domain/settings";
 import { wordProgress } from "@/lib/domain/status";
@@ -28,7 +29,7 @@ export interface CoverageRow {
 }
 
 export interface BacklogData {
-  rows: BacklogRow[]; // past words only, newest first
+  rows: BacklogRow[]; // every word except the current one, newest first
   coverage: CoverageRow[]; // built-in areas in AREAS order, then custom areas
   covered: number; // areas with ≥ 1 word
 }
@@ -55,8 +56,9 @@ function toRow(word: Word): BacklogRow {
 
 export function buildBacklog(words: readonly Word[], settings: Settings, now: Date): BacklogData {
   const todayKey = currentDayKey(now, settings.notifyTime);
+  const currentId = currentWord(words, todayKey)?.id;
   const rows = words
-    .filter((word) => word.dayKey !== todayKey)
+    .filter((word) => word.id !== currentId)
     .sort((a, b) => b.id.localeCompare(a.id))
     .map(toRow);
 

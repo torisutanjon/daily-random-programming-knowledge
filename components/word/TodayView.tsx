@@ -14,11 +14,6 @@ type State =
 
 const NETWORK_MESSAGE = "Couldn't reach drpk — try again.";
 
-export interface ExtraWord {
-  id: string;
-  term: string;
-}
-
 type Failure = { kind: "error"; code: string; message: string };
 
 async function readFailure(res: Response): Promise<Failure> {
@@ -141,9 +136,8 @@ function ErrorCard({
   );
 }
 
-function MoreWords({ initial }: { initial: ExtraWord[] }): React.JSX.Element {
+function GenerateWord({ onWord }: { onWord: (word: PublicWord) => void }): React.JSX.Element {
   const router = useRouter();
-  const [words, setWords] = useState(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
@@ -153,7 +147,7 @@ function MoreWords({ initial }: { initial: ExtraWord[] }): React.JSX.Element {
     setError(null);
     const result = await postWord();
     if (result.kind === "ok") {
-      setWords((prev) => [...prev, { id: result.word.id, term: result.word.term }]);
+      onWord(result.word);
       router.refresh();
     } else {
       setError({ code: result.code, message: result.message });
@@ -163,20 +157,6 @@ function MoreWords({ initial }: { initial: ExtraWord[] }): React.JSX.Element {
 
   return (
     <section className="mt-12 border-t border-line-soft pt-6">
-      {words.length > 0 && (
-        <>
-          <h2 className="mb-2.5 font-mono text-xs font-normal text-ink-faint">More words today</h2>
-          <ul className="mb-5 flex flex-col gap-1.5">
-            {words.map((w) => (
-              <li key={w.id}>
-                <Link href={`/word/${w.id}`} className="text-[15px] text-ink-strong underline">
-                  {w.term}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
       <button
         type="button"
         disabled={pending}
@@ -209,11 +189,9 @@ function MoreWords({ initial }: { initial: ExtraWord[] }): React.JSX.Element {
 export default function TodayView({
   dayKey,
   demo,
-  extras,
 }: {
   dayKey: string;
   demo: boolean;
-  extras: ExtraWord[];
 }): React.JSX.Element {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -253,10 +231,11 @@ export default function TodayView({
   if (state.kind === "error") return <ErrorCard dayKey={dayKey} code={state.code} message={state.message} onRetry={retry} />;
   return (
     <WordView
+      key={state.word.id}
       word={state.word}
       from="today"
       notice={demo ? <DemoNote /> : undefined}
-      footer={<MoreWords initial={extras} />}
+      footer={<GenerateWord onWord={(word) => setState({ kind: "ready", word })} />}
     />
   );
 }

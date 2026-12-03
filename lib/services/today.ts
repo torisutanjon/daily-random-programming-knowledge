@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pickArea } from "../domain/coverage";
+import { currentWord } from "../domain/current";
 import { currentDayKey } from "../domain/day";
 import type { Settings } from "../domain/settings";
 import type { Question, Topic, Word } from "../domain/types";
@@ -16,7 +17,7 @@ export interface TodayDeps {
 export interface TodayService {
   /** unattended: nobody is present, so a ChatGPT word is never generated (a stored word is still returned). */
   getToday(options?: { unattended?: boolean }): Promise<Word>;
-  /** A user click: always attended. Adds one extra word for the current day; never touches the daily word. */
+  /** A user click: always attended. Saves a new word for the current day, which becomes the current word; the previous one moves to Backlog. */
   addWord(): Promise<Word>;
 }
 
@@ -76,7 +77,8 @@ export function createTodayService(deps: TodayDeps): TodayService {
   let queue: Promise<unknown> = Promise.resolve();
 
   async function generate(dayKey: string, settings: Settings, unattended: boolean): Promise<Word> {
-    const existing = await repo.getWord(dayKey);
+    const daily = await repo.getWord(dayKey); // throws CorruptFileError on a bad daily file
+    const existing = currentWord(await repo.listWords(), dayKey) ?? daily;
     if (existing) return existing;
     if (unattended && settings.provider === "chatgpt") throw new GenerationError("attended_only");
     return createWord(dayKey, dayKey, settings);
