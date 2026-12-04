@@ -33,3 +33,14 @@ describe("Nav active row", () => {
     expect(activeLinks(pathname)).toEqual([href]);
   });
 });
+
+describe("Nav actions slot", () => {
+  it("DRPK-035: renders an empty #nav-actions slot directly before the Next word footer", () => {
+    jest.mocked(usePathname).mockReturnValue("/backlog");
+    const { container } = render(<Nav data={data} />);
+    const slot = container.querySelector("#nav-actions");
+    expect(slot).not.toBeNull();
+    expect(slot?.childElementCount).toBe(0);
+    expect(slot?.nextElementSibling).toHaveTextContent("Next word");
+  });
+});
