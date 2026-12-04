@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.0](https://github.com/torisutanjon/daily-random-programming-knowledge/compare/v1.2.1...v1.3.0) (2026-12-04)
+
+
+### Features
+
+* DRPK-025 - Claude Code provider (use local Claude subscription) ([#37](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/37)) ([bcd8848](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/bcd884892076cfc2f77410df6d00d6f4d761f7ef))
+* DRPK-028 - Generate new word button (extra words per day) ([#41](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/41)) ([11acf27](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/11acf270e4188c09f4e4c1009b1b0c24f62d7206))
+* DRPK-031 - Manually delete a past word and its progress ([#44](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/44)) ([f8d4de7](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/f8d4de797181c6d2582c1fad5e0f509db216a997))
+* DRPK-035 - Generate new word button moves to the sidebar ([#48](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/48)) ([9beb5ee](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/9beb5ee57f56452c03df010e308d4d11027c7371))
+
+
+### Bug Fixes
+
+* DRPK-029 - Responsive shell layout: fewer scrollbars ([#42](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/42)) ([04aa65d](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/04aa65d442b9e0997f268e1d647d4d0c3402d230))
+* DRPK-030 - Generate new word replaces the current Today word ([#43](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/43)) ([07c6732](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/07c6732e69e72b5e053e92fcd1ccbda1102c6ad6))
+* DRPK-032 - Today keeps showing the demo daily word after switching to a real provider ([#45](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/45)) ([f95ca2b](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/f95ca2be14966127ab4fcc8b25adeb5c8dde36b3))
+* DRPK-036 - Keep scrolling inside the main pane ([#49](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/49)) ([3258dd8](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/3258dd811b057eeb5cda8886d7388d8df471f84a))
+
 ## [1.2.1](https://github.com/torisutanjon/daily-random-programming-knowledge/compare/v1.2.0...v1.2.1) (2026-10-16)
 
 
