@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PublicWord } from "@/lib/domain/sanitize";
@@ -155,34 +156,42 @@ function GenerateWord({ onWord }: { onWord: (word: PublicWord) => void }): React
     setPending(false);
   }
 
+  const slot = document.getElementById("nav-actions");
+
   return (
-    <section className="mt-12 border-t border-line-soft pt-6">
-      <button
-        type="button"
-        disabled={pending}
-        aria-busy={pending}
-        onClick={() => void generate()}
-        className="rounded-md border border-control-line bg-active px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-hover disabled:opacity-60"
-      >
-        {pending ? "Generating…" : "Generate new word"}
-      </button>
+    <>
+      {slot &&
+        createPortal(
+          <button
+            type="button"
+            disabled={pending}
+            aria-busy={pending}
+            onClick={() => void generate()}
+            className="w-full rounded-md border border-control-line bg-active px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-hover disabled:opacity-60"
+          >
+            {pending ? "Generating…" : "Generate new word"}
+          </button>,
+          slot,
+        )}
       {error && (
-        <div role="alert" className="mt-4 flex flex-col gap-2.5 rounded-lg border border-field-line bg-card p-5">
-          <div className="text-[14.5px] leading-relaxed text-ink-muted">{error.message}</div>
-          <div className="font-mono text-xs text-ink-faint">{error.code}</div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void generate()}
-              className="rounded-md border border-control-line bg-active px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-hover"
-            >
-              Retry
-            </button>
-            <span className="text-[13px] text-ink-faint">Your saved words are unchanged.</span>
+        <section className="mt-12 border-t border-line-soft pt-6">
+          <div role="alert" className="flex flex-col gap-2.5 rounded-lg border border-field-line bg-card p-5">
+            <div className="text-[14.5px] leading-relaxed text-ink-muted">{error.message}</div>
+            <div className="font-mono text-xs text-ink-faint">{error.code}</div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void generate()}
+                className="rounded-md border border-control-line bg-active px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-hover"
+              >
+                Retry
+              </button>
+              <span className="text-[13px] text-ink-faint">Your saved words are unchanged.</span>
+            </div>
           </div>
-        </div>
+        </section>
       )}
-    </section>
+    </>
   );
 }
 
