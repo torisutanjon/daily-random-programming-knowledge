@@ -128,4 +128,11 @@ describe("Shell", () => {
     );
     expect(forced).toHaveLength(0);
   });
+
+  it("DRPK-036: the main scroll pane is the containing block for absolute descendants", () => {
+    renderShell();
+    const pane = screen.getByRole("main").parentElement?.parentElement;
+    expect(pane).toHaveClass("overflow-y-auto");
+    expect(pane).toHaveClass("relative");
+  });
 });
