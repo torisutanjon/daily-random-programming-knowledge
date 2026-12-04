@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PublicWord } from "@/lib/domain/sanitize";
 import TodayView from "@/components/word/TodayView";
@@ -31,6 +31,17 @@ function jsonResponse(status: number, body: unknown) {
 
 function errorBody(code: string, message: string) {
   return { error: { code, message } };
+}
+
+function renderWithSlot(ui: React.ReactElement): ReturnType<typeof render> {
+  return render(
+    <>
+      <nav aria-label="Sidebar">
+        <div id="nav-actions" />
+      </nav>
+      <main>{ui}</main>
+    </>,
+  );
 }
 
 beforeEach(() => {
@@ -171,6 +182,14 @@ describe("TodayView — Generate new word", () => {
   const posts = (): unknown[][] =>
     (global.fetch as jest.Mock).mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
 
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = jest.fn();
+  });
+
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   function mockApi(postResponse: () => Promise<unknown>): void {
     (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) =>
       init?.method === "POST" ? postResponse() : Promise.resolve(jsonResponse(200, word)),
@@ -185,7 +204,7 @@ describe("TodayView — Generate new word", () => {
         attempt++ === 0 ? jsonResponse(502, errorBody("provider_unavailable", "X")) : jsonResponse(201, extra),
       ),
     );
-    render(<TodayView dayKey="2026-10-08" demo={false} />);
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
     await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
     await user.click(screen.getByRole("button", { name: "Generate new word" }));
     const alert = await screen.findByRole("alert");
@@ -201,11 +220,47 @@ describe("TodayView — Generate new word", () => {
   it("disables the button while the POST is pending", async () => {
     const user = userEvent.setup();
     mockApi(() => new Promise(() => {}));
-    render(<TodayView dayKey="2026-10-08" demo={false} />);
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
     await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
     await user.click(screen.getByRole("button", { name: "Generate new word" }));
     expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
     expect(posts()).toHaveLength(1);
+  });
+
+  it("DRPK-035 AC1: the generate button renders in the sidebar slot, not the main pane", async () => {
+    const next: PublicWord = { ...word, id: "2026-10-08-1", term: "Bulkhead" };
+    (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === "POST" ? jsonResponse(201, next) : jsonResponse(200, word)),
+    );
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
+    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+    expect(
+      within(screen.getByRole("navigation", { name: "Sidebar" })).getByRole("button", { name: "Generate new word" }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).queryByRole("button", { name: "Generate new word" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Generate new word" })).toHaveLength(1);
+  });
+
+  it("DRPK-035 AC3: a failed generate scrolls the error into view", async () => {
+    const user = userEvent.setup();
+    mockApi(() => Promise.resolve(jsonResponse(502, errorBody("provider_unavailable", "X"))));
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
+    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+    await user.click(screen.getByRole("button", { name: "Generate new word" }));
+    const alert = await screen.findByRole("alert");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts).toContain(alert);
+  });
+
+  it("DRPK-035 AC3: the error alert stays in the main pane", async () => {
+    const user = userEvent.setup();
+    mockApi(() => Promise.resolve(jsonResponse(502, errorBody("provider_unavailable", "X"))));
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
+    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+    await user.click(screen.getByRole("button", { name: "Generate new word" }));
+    expect(await within(screen.getByRole("main")).findByRole("alert")).toBeInTheDocument();
   });
 });
 
@@ -216,7 +271,7 @@ describe("DRPK-030 TodayView swap", () => {
     (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) =>
       Promise.resolve(init?.method === "POST" ? jsonResponse(201, next) : jsonResponse(200, word)),
     );
-    render(<TodayView dayKey="2026-10-08" demo={false} />);
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
     await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
     await user.click(screen.getByRole("button", { name: "Generate new word" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Bulkhead" })).toBeInTheDocument();
