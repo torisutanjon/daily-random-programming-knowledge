@@ -16,13 +16,19 @@ const inArea = (word: Word, area: string): Word => ({ ...word, area: area as Wor
 const build = (words: Word[], settings = defaultSettings()) => buildBacklog(words, settings, NOW);
 
 describe("buildBacklog rows", () => {
-  it("excludes today's word", () => {
-    expect(build([makeWord(TODAY), makeWord("2026-10-07")]).rows.map((r) => r.dayKey)).toEqual(["2026-10-07"]);
+  it("excludes the current word", () => {
+    expect(build([makeWord(TODAY), makeWord("2026-10-07")]).rows.map((r) => r.id)).toEqual(["2026-10-07"]);
   });
 
   it("orders newest first", () => {
     const rows = build([makeWord("2026-10-05"), makeWord("2026-10-07"), makeWord("2026-10-06")]).rows;
     expect(rows.map((r) => r.dayKey)).toEqual(["2026-10-07", "2026-10-06", "2026-10-05"]);
+  });
+
+  it("AC4: two words from one past day are two rows with their own ids", () => {
+    const rows = build([makeWord("2026-10-07"), makeWord("2026-10-07", "2026-10-07-2")]).rows;
+    expect(rows.map((r) => r.id)).toEqual(["2026-10-07-2", "2026-10-07"]);
+    expect(rows.map((r) => r.dayKey)).toEqual(["2026-10-07", "2026-10-07"]);
   });
 
   it("maps status: all revealed -> learned, some answered -> in-progress, none -> unanswered", () => {
@@ -115,5 +121,33 @@ describe("buildBacklog client safety", () => {
     for (const hidden of ["Explain 1", "Point 1", "Answer 1", "SECRET-ATTEMPT-ANSWER", "SECRET-FEEDBACK"]) {
       expect(json).not.toContain(hidden);
     }
+  });
+});
+
+describe("DRPK-030 backlog after swaps", () => {
+  function progressed(word: Word): Word {
+    const [q1, q2] = [word.topics[0].questions[0], word.topics[1].questions[0]];
+    q1.status = "partial";
+    q1.attempts.push({ answer: "a", verdict: "partial", feedback: "f", at: "2026-10-08T13:00:00.000Z" });
+    q2.status = "revealed";
+    q2.revealedAt = "2026-10-08T13:05:00.000Z";
+    return word;
+  }
+
+  it("DRPK-030 AC2: the replaced word is listed with its progress; the current word is not", () => {
+    const a = progressed(makeWord(TODAY));
+    const b = makeWord(TODAY, `${TODAY}-1`);
+    const rows = build([a, b]).rows;
+    expect(rows.filter((r) => r.id === TODAY)).toHaveLength(1);
+    expect(rows.some((r) => r.id === `${TODAY}-1`)).toBe(false);
+    const past = build([progressed(makeWord("2026-10-07"))]).rows[0];
+    const row = rows.find((r) => r.id === TODAY);
+    expect(row?.progress).toBe(past.progress);
+    expect(row?.segments).toEqual(past.segments);
+  });
+
+  it("DRPK-030 AC3: after A->B->C, Backlog lists A and B once each, not C", () => {
+    const rows = build([makeWord(TODAY), makeWord(TODAY, `${TODAY}-1`), makeWord(TODAY, `${TODAY}-2`)]).rows;
+    expect(rows.map((r) => r.id).sort()).toEqual([TODAY, `${TODAY}-1`]);
   });
 });

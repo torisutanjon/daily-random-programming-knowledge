@@ -19,8 +19,9 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function word(dayKey: string, term = "MVCC"): Word {
+function word(dayKey: string, term = "MVCC", id: string = dayKey): Word {
   return {
+    id,
     dayKey,
     term,
     subtitle: "Multi-version concurrency control",
@@ -70,10 +71,10 @@ describe("words", () => {
     expect(await createRepo(dir).listWords()).toEqual([]);
   });
 
-  it.each(["../settings", "2026-10-1", "2026-10-01.json", ""])("rejects dayKey %p", async (dayKey) => {
+  it.each(["../settings", "2026-10-1", "2026-10-01.json", ""])("rejects id %p", async (dayKey) => {
     const repo = createRepo(dir);
-    await expect(repo.getWord(dayKey)).rejects.toThrow("Invalid dayKey");
-    await expect(repo.saveWord(word(dayKey))).rejects.toThrow("Invalid dayKey");
+    await expect(repo.getWord(dayKey)).rejects.toThrow("Invalid word id");
+    await expect(repo.saveWord(word(dayKey))).rejects.toThrow("Invalid word id");
   });
 
   it("leaves no temp files after saving", async () => {
@@ -87,6 +88,52 @@ describe("words", () => {
     expect(await readdir(wordsDir())).toEqual(["2026-10-01.json"]);
     const saved = JSON.parse(await readFile(path.join(wordsDir(), "2026-10-01.json"), "utf8"));
     expect(saved.term).toMatch(/^T\d+$/);
+  });
+});
+
+describe("extra words", () => {
+  it("AC5: fills id from the file stem for a legacy file, before and after an extra is saved", async () => {
+    await mkdir(wordsDir(), { recursive: true });
+    const full = word("2026-10-04");
+    const legacy: Partial<Word> = { ...full };
+    delete legacy.id;
+    const progress = { ...legacy, topics: [{ ...full.topics[0], questions: [{ ...full.topics[0].questions[0], status: "partial" as const }] }] };
+    await writeFile(path.join(wordsDir(), "2026-10-04.json"), JSON.stringify(progress));
+    const repo = createRepo(dir);
+    expect(await repo.getWord("2026-10-04")).toEqual({ ...progress, id: "2026-10-04" });
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
+    const again = await repo.getWord("2026-10-04");
+    expect(again?.id).toBe("2026-10-04");
+    expect(again?.topics[0].questions[0].status).toBe("partial");
+  });
+
+  it("nextExtraId returns the first free extra id", async () => {
+    const repo = createRepo(dir);
+    expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-2");
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
+    expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-3");
+  });
+
+  it("DRPK-030: nextExtraId ranks above the highest existing extra, even after a gap", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord(word("2026-10-04"));
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-3"));
+    expect(await repo.nextExtraId("2026-10-04")).toBe("2026-10-04-4");
+    expect(await createRepo(await mkdtemp(path.join(os.tmpdir(), "drpk-repo-"))).nextExtraId("2026-10-04")).toBe("2026-10-04-2");
+  });
+
+  it("saves an extra under <id>.json and lists it with the daily word", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord(word("2026-10-04"));
+    await repo.saveWord(word("2026-10-04", "Extra", "2026-10-04-2"));
+    expect((await readdir(wordsDir())).sort()).toEqual(["2026-10-04-2.json", "2026-10-04.json"]);
+    const listed = await repo.listWords();
+    expect(listed.map((w) => w.id).sort()).toEqual(["2026-10-04", "2026-10-04-2"]);
+    expect((await repo.getWord("2026-10-04-2"))?.term).toBe("Extra");
+  });
+
+  it.each(["../x", "2026-10-04-abc"])("rejects invalid id %p", async (id) => {
+    await expect(createRepo(dir).getWord(id)).rejects.toThrow();
   });
 });
 
@@ -132,6 +179,13 @@ describe("settings", () => {
     expect(await createRepo(dir).getSettings()).toEqual({ ...defaultSettings(), notifyTime: "07:30" });
   });
 
+  it("migrates an old useClaudeCode file to provider claude-code", async () => {
+    await writeFile(settingsFile(), JSON.stringify({ useClaudeCode: true }));
+    const settings = await createRepo(dir).getSettings();
+    expect(settings.provider).toBe("claude-code");
+    expect("useClaudeCode" in settings).toBe(false);
+  });
+
   it("defaults customAreas to [] for a file without it", async () => {
     await writeFile(settingsFile(), JSON.stringify({ areas: ["nextjs"] }));
     const settings = await createRepo(dir).getSettings();
@@ -169,5 +223,26 @@ describe("getDataDir", () => {
   it("defaults to ./.data", () => {
     delete process.env.DATA_DIR;
     expect(getDataDir()).toBe(path.resolve(".data"));
+  });
+});
+
+describe("DRPK-031 deleteWord", () => {
+  it("DRPK-031 removes <id>.json and returns true, leaving a same-day sibling intact", async () => {
+    const repo = createRepo(dir);
+    await repo.saveWord(word("2026-10-01"));
+    await repo.saveWord(word("2026-10-01", "Extra", "2026-10-01-2"));
+    expect(await repo.deleteWord("2026-10-01-2")).toBe(true);
+    expect(await repo.getWord("2026-10-01-2")).toBeNull();
+    expect(await repo.getWord("2026-10-01")).toEqual(word("2026-10-01"));
+    expect(await repo.deleteWord("2026-10-01")).toBe(true);
+    expect(await repo.listWords()).toEqual([]);
+  });
+
+  it("DRPK-031 returns false for a missing id", async () => {
+    expect(await createRepo(dir).deleteWord("2026-10-01")).toBe(false);
+  });
+
+  it("DRPK-031 throws for an invalid id", async () => {
+    await expect(createRepo(dir).deleteWord("../x")).rejects.toThrow("Invalid word id");
   });
 });

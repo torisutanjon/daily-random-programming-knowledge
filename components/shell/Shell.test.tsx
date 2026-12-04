@@ -10,12 +10,12 @@ jest.mock("next/navigation", () => ({
 function makeData(overrides: Partial<ShellData> = {}): ShellData {
   return {
     demo: true,
-    today: { dayKey: "2026-10-08", term: "MVCC", progress: "3/10" },
+    today: { id: "2026-10-08", dayKey: "2026-10-08", term: "MVCC", progress: "3/10" },
     openCount: 2,
     nextWord: "Tomorrow at 09:00",
     unfinished: [
-      { dayKey: "2026-10-08", term: "MVCC", when: "Today", progress: "3/10" },
-      { dayKey: "2026-10-05", term: "CRDT", when: "Mon 5 Oct", progress: "1/8" },
+      { id: "2026-10-08", dayKey: "2026-10-08", term: "MVCC", when: "Today", progress: "3/10" },
+      { id: "2026-10-05", dayKey: "2026-10-05", term: "CRDT", when: "Mon 5 Oct", progress: "1/8" },
     ],
     log: [
       { time: "09:34", label: "Partial", verdict: "partial", topic: "What an UPDATE really writes" },
@@ -107,5 +107,32 @@ describe("Shell", () => {
   it("renders children in the main column", () => {
     renderShell();
     expect(within(screen.getByRole("main")).getByText("child content")).toBeInTheDocument();
+  });
+
+  it("has exactly one vertical scroll region holding the view, Unfinished and Log", () => {
+    const { container } = renderShell();
+    const scrollers = Array.from(container.querySelectorAll("*")).filter((el) =>
+      /\boverflow(-y)?-auto\b/.test(el.getAttribute("class") ?? ""),
+    ) as HTMLElement[];
+    expect(scrollers).toHaveLength(1);
+    const region = scrollers[0];
+    expect(within(region).getByText("child content")).toBeInTheDocument();
+    expect(within(region).getByRole("region", { name: "Unfinished" })).toBeInTheDocument();
+    expect(within(region).getByRole("region", { name: "Log" })).toBeInTheDocument();
+  });
+
+  it("does not force a minimum height taller than the window", () => {
+    const { container } = renderShell();
+    const forced = Array.from(container.querySelectorAll("*")).filter((el) =>
+      /\bmin-h-\[/.test(el.getAttribute("class") ?? ""),
+    );
+    expect(forced).toHaveLength(0);
+  });
+
+  it("DRPK-036: the main scroll pane is the containing block for absolute descendants", () => {
+    renderShell();
+    const pane = screen.getByRole("main").parentElement?.parentElement;
+    expect(pane).toHaveClass("overflow-y-auto");
+    expect(pane).toHaveClass("relative");
   });
 });

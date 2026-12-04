@@ -10,8 +10,8 @@ export function viewTitle(pathname: string, data: ShellData): string {
   if (pathname.startsWith("/backlog")) return "Backlog";
   if (pathname.startsWith("/settings")) return "Settings";
   if (pathname.startsWith("/word/")) {
-    const dayKey = pathname.slice("/word/".length);
-    return data.unfinished.find((entry) => entry.dayKey === dayKey)?.term ?? "Word";
+    const id = pathname.slice("/word/".length);
+    return data.unfinished.find((entry) => entry.id === id)?.term ?? "Word";
   }
   return "";
 }

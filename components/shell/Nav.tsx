@@ -39,9 +39,12 @@ export default function Nav({ data }: { data: ShellData }): React.ReactElement {
           <span className="font-mono text-[11px] text-ink-faint">{item.count}</span>
         </Link>
       ))}
-      <div className="mt-auto pt-3 px-2.5 pb-1 border-t border-line flex flex-col gap-1">
-        <span className="text-[11px] text-ink-faint uppercase tracking-[.08em]">Next word</span>
-        <span className="text-[13px] text-ink-muted">{data.nextWord}</span>
+      <div className="mt-auto">
+        <div id="nav-actions" className="px-2.5 pb-3 empty:hidden" />
+        <div className="pt-3 px-2.5 pb-1 border-t border-line flex flex-col gap-1">
+          <span className="text-[11px] text-ink-faint uppercase tracking-[.08em]">Next word</span>
+          <span className="text-[13px] text-ink-muted">{data.nextWord}</span>
+        </div>
       </div>
     </nav>
   );

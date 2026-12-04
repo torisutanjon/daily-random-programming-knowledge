@@ -15,8 +15,9 @@ function makeTopic(n: number): Topic {
 }
 
 /** A stored word with 2 topics × 1 question, all unanswered. */
-export function makeWord(dayKey: string): Word {
+export function makeWord(dayKey: string, id: string = dayKey): Word {
   return {
+    id,
     dayKey,
     term: "Fixture",
     subtitle: "Test word",

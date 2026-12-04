@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PublicWord } from "@/lib/domain/sanitize";
@@ -14,20 +15,36 @@ type State =
 
 const NETWORK_MESSAGE = "Couldn't reach drpk — try again.";
 
+type Failure = { kind: "error"; code: string; message: string };
+
+async function readFailure(res: Response): Promise<Failure> {
+  try {
+    const body = (await res.json()) as { error?: { code?: unknown; message?: unknown } };
+    return {
+      kind: "error",
+      code: typeof body.error?.code === "string" ? body.error.code : "unknown",
+      message: typeof body.error?.message === "string" ? body.error.message : "Something went wrong",
+    };
+  } catch {
+    return { kind: "error", code: "unknown", message: "Something went wrong" };
+  }
+}
+
 async function fetchToday(): Promise<State> {
   try {
     const res = await fetch("/api/today");
     if (res.ok) return { kind: "ready", word: (await res.json()) as PublicWord };
-    try {
-      const body = (await res.json()) as { error?: { code?: unknown; message?: unknown } };
-      return {
-        kind: "error",
-        code: typeof body.error?.code === "string" ? body.error.code : "unknown",
-        message: typeof body.error?.message === "string" ? body.error.message : "Something went wrong",
-      };
-    } catch {
-      return { kind: "error", code: "unknown", message: "Something went wrong" };
-    }
+    return await readFailure(res);
+  } catch {
+    return { kind: "error", code: "network", message: NETWORK_MESSAGE };
+  }
+}
+
+async function postWord(): Promise<{ kind: "ok"; word: PublicWord } | Failure> {
+  try {
+    const res = await fetch("/api/today", { method: "POST" });
+    if (res.ok) return { kind: "ok", word: (await res.json()) as PublicWord };
+    return await readFailure(res);
   } catch {
     return { kind: "error", code: "network", message: NETWORK_MESSAGE };
   }
@@ -120,19 +137,94 @@ function ErrorCard({
   );
 }
 
-export default function TodayView({ dayKey, demo }: { dayKey: string; demo: boolean }): React.JSX.Element {
+function GenerateWord({ onWord }: { onWord: (word: PublicWord) => void }): React.JSX.Element {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<{ code: string; message: string } | null>(null);
+
+  async function generate(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    const result = await postWord();
+    if (result.kind === "ok") {
+      onWord(result.word);
+      router.refresh();
+    } else {
+      setError({ code: result.code, message: result.message });
+    }
+    setPending(false);
+  }
+
+  const slot = document.getElementById("nav-actions");
+
+  return (
+    <>
+      {slot &&
+        createPortal(
+          <button
+            type="button"
+            disabled={pending}
+            aria-busy={pending}
+            onClick={() => void generate()}
+            className="w-full rounded-md border border-control-line bg-active px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-hover disabled:opacity-60"
+          >
+            {pending ? "Generating…" : "Generate new word"}
+          </button>,
+          slot,
+        )}
+      {error && (
+        <section className="mt-12 border-t border-line-soft pt-6">
+          <div role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="flex flex-col gap-2.5 rounded-lg border border-field-line bg-card p-5">
+            <div className="text-[14.5px] leading-relaxed text-ink-muted">{error.message}</div>
+            <div className="font-mono text-xs text-ink-faint">{error.code}</div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void generate()}
+                className="rounded-md border border-control-line bg-active px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-hover"
+              >
+                Retry
+              </button>
+              <span className="text-[13px] text-ink-faint">Your saved words are unchanged.</span>
+            </div>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function TodayView({
+  dayKey,
+  demo,
+}: {
+  dayKey: string;
+  demo: boolean;
+}): React.JSX.Element {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
     let live = true;
-    void fetchToday().then((next) => {
-      if (!live) return;
-      setState(next);
-      if (next.kind === "ready") router.refresh();
-    });
+    const run = (): void => {
+      void fetchToday().then((next) => {
+        if (!live) return;
+        setState(next);
+        if (next.kind === "ready") router.refresh();
+      });
+    };
+    // A hidden window (login start) must not generate: wait until someone can see the page.
+    const onVisible = (): void => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", onVisible);
+      run();
+    };
+    if (document.visibilityState === "visible") run();
+    else document.addEventListener("visibilitychange", onVisible);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [router]);
 
@@ -146,5 +238,13 @@ export default function TodayView({ dayKey, demo }: { dayKey: string; demo: bool
 
   if (state.kind === "loading") return <Loading dayKey={dayKey} />;
   if (state.kind === "error") return <ErrorCard dayKey={dayKey} code={state.code} message={state.message} onRetry={retry} />;
-  return <WordView word={state.word} from="today" notice={demo ? <DemoNote /> : undefined} />;
+  return (
+    <WordView
+      key={state.word.id}
+      word={state.word}
+      from="today"
+      notice={demo ? <DemoNote /> : undefined}
+      footer={<GenerateWord onWord={(word) => setState({ kind: "ready", word })} />}
+    />
+  );
 }

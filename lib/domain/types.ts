@@ -26,6 +26,7 @@ export interface Topic {
 }
 
 export interface Word {
+  id: string; // file stem: "<dayKey>" daily, "<dayKey>-<n>" extra
   dayKey: string; // "YYYY-MM-DD"
   term: string;
   subtitle: string;
@@ -33,5 +34,5 @@ export interface Word {
   level: Level;
   topics: Topic[]; // 4–8
   createdAt: string; // ISO
-  provider: "anthropic" | "fake";
+  provider: "anthropic" | "claude-code" | "chatgpt" | "fake";
 }

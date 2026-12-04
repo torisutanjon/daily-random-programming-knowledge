@@ -19,6 +19,8 @@ const initial: PublicSettings = {
   stackProfile: ["React", "Jest"],
   model: "claude-opus-5-5",
   launchAtLogin: true,
+  provider: "anthropic",
+  chatgptModel: null,
   hasApiKey: false,
 };
 
@@ -421,5 +423,96 @@ describe("SettingsView", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(input).toHaveValue("09:00");
     expect(puts()).toHaveLength(0);
+  });
+
+  describe("provider selector", () => {
+    const labels = ["Demo", "Anthropic API key", "Claude Code", "ChatGPT Subscription"];
+
+    it("renders four buttons and saves the chosen provider", async () => {
+      fetchMock().mockImplementation(async (url: string) =>
+        url === "/api/chatgpt" ? ok({ state: "signed_out" }) : ok({ ...initial, provider: "chatgpt" }),
+      );
+      render(<SettingsView initial={initial} />);
+      const group = screen.getByRole("group", { name: "Provider" });
+      expect(group.querySelectorAll("button")).toHaveLength(4);
+      for (const l of labels) expect(screen.getByRole("button", { name: l })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "ChatGPT Subscription" }));
+      expect(lastPut()).toEqual({ provider: "chatgpt" });
+    });
+
+    it.each([
+      ["demo", false, false, false],
+      ["anthropic", true, true, false],
+      ["claude-code", false, true, false],
+      ["chatgpt", false, false, true],
+    ] as const)("%s panel", async (provider, key, model, chatgpt) => {
+      fetchMock().mockResolvedValue(ok({ state: "signed_out" }));
+      render(<SettingsView initial={{ ...initial, provider }} />);
+      expect(!!screen.queryByLabelText("API key")).toBe(key);
+      expect(!!screen.queryByLabelText("Model")).toBe(model);
+      const button = screen.queryByRole("button", { name: "Continue with ChatGPT" });
+      if (chatgpt) expect(await screen.findByRole("button", { name: "Continue with ChatGPT" })).toBeInTheDocument();
+      else expect(button).toBeNull();
+    });
+
+    it("demo and claude-code show their help lines", () => {
+      const { unmount } = render(<SettingsView initial={{ ...initial, provider: "demo" }} />);
+      expect(screen.getByText("Sample words, no AI.")).toBeInTheDocument();
+      unmount();
+      render(<SettingsView initial={{ ...initial, provider: "claude-code" }} />);
+      expect(screen.getByText("Uses your local Claude Code login.")).toBeInTheDocument();
+    });
+  });
+
+  describe("Sign in with Claude", () => {
+    const claude = { ...initial, provider: "claude-code" } as const;
+    const SIGN_IN = "/api/claude-code/sign-in";
+    const signInCalls = (): unknown[] => fetchMock().mock.calls.filter(([url]) => url === SIGN_IN);
+
+    it("renders for claude-code and works from the keyboard", async () => {
+      fetchMock().mockResolvedValue(ok({}));
+      const user = userEvent.setup();
+      render(<SettingsView initial={claude} />);
+      const button = screen.getByRole("button", { name: "Sign in with Claude" });
+      button.focus();
+      expect(button).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(fetchMock()).toHaveBeenCalledWith(SIGN_IN, expect.objectContaining({ method: "POST" }));
+    });
+
+    it.each(["demo", "anthropic", "chatgpt"] as const)("is not rendered for %s", (provider) => {
+      fetchMock().mockResolvedValue(ok({ state: "signed_out" }));
+      render(<SettingsView initial={{ ...initial, provider }} />);
+      expect(screen.queryByRole("button", { name: "Sign in with Claude" })).toBeNull();
+    });
+
+    it("shows success on 200", async () => {
+      fetchMock().mockResolvedValue(ok({}));
+      render(<SettingsView initial={claude} />);
+      await userEvent.click(screen.getByRole("button", { name: "Sign in with Claude" }));
+      expect(await screen.findByText(/Signed in to Claude/)).toBeInTheDocument();
+    });
+
+    it("shows the missing-CLI message and allows retry", async () => {
+      const message = "Claude Code isn't installed — install it, then try again.";
+      fetchMock().mockResolvedValue(fail(503, { error: { code: "claude_code_missing", message } }));
+      render(<SettingsView initial={claude} />);
+      const button = screen.getByRole("button", { name: "Sign in with Claude" });
+      await userEvent.click(button);
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByText(/Signed in to Claude/)).toBeNull();
+      expect(button).toBeEnabled();
+      await userEvent.click(button);
+      await screen.findByText(message);
+      expect(signInCalls()).toHaveLength(2);
+    });
+
+    it("shows the login-failed message on 502", async () => {
+      const message = "Sign-in didn't finish — try again.";
+      fetchMock().mockResolvedValue(fail(502, { error: { code: "claude_code_login_failed", message } }));
+      render(<SettingsView initial={claude} />);
+      await userEvent.click(screen.getByRole("button", { name: "Sign in with Claude" }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+    });
   });
 });

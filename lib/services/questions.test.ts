@@ -61,7 +61,7 @@ describe("answer", () => {
   it("records a pass on an unanswered question and marks it learned", async () => {
     const { repo, service, stub, word } = await setup([pass]);
     const q = word.topics[0].questions[0];
-    const result = await service.answer({ dayKey: DAY, questionId: q.id, answer: "my answer" });
+    const result = await service.answer({ id: DAY, questionId: q.id, answer: "my answer" });
     const attempts = [{ answer: "my answer", verdict: "pass", feedback: "Good.", at: NOW.toISOString() }];
     expect(result.status).toBe("learned");
     expect(result.attempts).toEqual(attempts);
@@ -75,41 +75,41 @@ describe("answer", () => {
 
   it("marks a partial on an unanswered question as partial", async () => {
     const { service, word } = await setup([partial]);
-    const result = await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const result = await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
     expect(result.status).toBe("partial");
   });
 
   it("keeps an unanswered question unanswered on fail, with one attempt", async () => {
     const { service, word } = await setup([fail]);
-    const result = await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const result = await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
     expect(result.status).toBe("unanswered");
     expect(result.attempts).toHaveLength(1);
   });
 
   it("keeps a learned question learned on fail", async () => {
     const { service, word } = await setup([fail], "learned");
-    const result = await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const result = await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
     expect(result.status).toBe("learned");
   });
 
   it("keeps a revealed question revealed and appends the attempt", async () => {
     const { service, word } = await setup([pass], "revealed");
-    const result = await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const result = await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
     expect(result.status).toBe("revealed");
     expect(result.attempts).toHaveLength(1);
   });
 
   it("leaves the other question untouched", async () => {
     const { repo, service, word } = await setup([pass]);
-    await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
     const stored = await repo.getWord(DAY);
     expect(stored!.topics[1].questions[0]).toEqual(word.topics[1].questions[0]);
   });
 
   it("rejects an unknown day or question with NotFoundError and never calls the grader", async () => {
     const { service, stub, word } = await setup([pass]);
-    await expect(service.answer({ dayKey: "2026-09-30", questionId: word.topics[0].questions[0].id, answer: "a" })).rejects.toBeInstanceOf(NotFoundError);
-    await expect(service.answer({ dayKey: DAY, questionId: "nope", answer: "a" })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.answer({ id: "2026-09-30", questionId: word.topics[0].questions[0].id, answer: "a" })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.answer({ id: DAY, questionId: "nope", answer: "a" })).rejects.toBeInstanceOf(NotFoundError);
     expect(stub.calls()).toBe(0);
   });
 });
@@ -121,7 +121,7 @@ describe("answer — failures and concurrency", () => {
     const cause = new Error("network");
     const { service, word } = await setup([cause]);
     const before = await readFile(file(), "utf8");
-    const error = await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" }).catch((e: unknown) => e);
+    const error = await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(GradingError);
     expect((error as GradingError).reason).toBe("provider");
     expect((error as GradingError).cause).toBe(cause);
@@ -131,7 +131,7 @@ describe("answer — failures and concurrency", () => {
   it("rejects an invalid grade with GradingError and writes nothing", async () => {
     const { service, word } = await setup([{ verdict: "maybe", feedback: "" }]);
     const before = await readFile(file(), "utf8");
-    const error = await service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" }).catch((e: unknown) => e);
+    const error = await service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(GradingError);
     expect((error as GradingError).reason).toBe("invalid_output");
     expect(await readFile(file(), "utf8")).toBe(before);
@@ -143,8 +143,8 @@ describe("answer — failures and concurrency", () => {
     await realRepo.saveWord(word);
     const repo: Repo = {
       ...realRepo,
-      getWord: async (dayKey) => {
-        const found = await realRepo.getWord(dayKey);
+      getWord: async (id) => {
+        const found = await realRepo.getWord(id);
         await new Promise((resolve) => setImmediate(resolve));
         return found;
       },
@@ -165,8 +165,8 @@ describe("answer — failures and concurrency", () => {
       },
     };
     const service = createQuestionService({ repo, getProvider: () => ({ llm, name: "fake" }), now: () => NOW });
-    const first = service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
-    const second = service.answer({ dayKey: DAY, questionId: word.topics[1].questions[0].id, answer: "b" });
+    const first = service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const second = service.answer({ id: DAY, questionId: word.topics[1].questions[0].id, answer: "b" });
     while (calls < 2) await new Promise((resolve) => setImmediate(resolve));
     release();
     await Promise.all([first, second]);
@@ -182,7 +182,7 @@ describe("reveal", () => {
   it("reveals a question and exposes its rubric and model answer", async () => {
     const { repo, service, word } = await setup([]);
     const q = word.topics[0].questions[0];
-    const result = await service.reveal({ dayKey: DAY, questionId: q.id });
+    const result = await service.reveal({ id: DAY, questionId: q.id });
     expect(result.status).toBe("revealed");
     expect(result.revealedAt).toBe(NOW.toISOString());
     expect(result.rubric).toEqual(q.rubric);
@@ -195,14 +195,14 @@ describe("reveal", () => {
   it("keeps the first revealedAt and writes nothing on a second reveal", async () => {
     const { repo, service, word } = await setup([]);
     const questionId = word.topics[0].questions[0].id;
-    await service.reveal({ dayKey: DAY, questionId });
+    await service.reveal({ id: DAY, questionId });
     const before = await readFile(file(), "utf8");
     const later = createQuestionService({
       repo,
       getProvider: () => ({ llm: stubGrader([]).llm, name: "fake" }),
       now: () => new Date("2026-10-05T09:00:00.000Z"),
     });
-    const result = await later.reveal({ dayKey: DAY, questionId });
+    const result = await later.reveal({ id: DAY, questionId });
     expect(result.revealedAt).toBe(NOW.toISOString());
     expect(await readFile(file(), "utf8")).toBe(before);
   });
@@ -220,8 +220,8 @@ describe("reveal", () => {
     };
     const repo: Repo = {
       ...realRepo,
-      getWord: async (dayKey) => {
-        const found = await realRepo.getWord(dayKey);
+      getWord: async (id) => {
+        const found = await realRepo.getWord(id);
         if (calls >= 1) {
           await new Promise<void>((resolve) => {
             held.push(resolve);
@@ -247,9 +247,9 @@ describe("reveal", () => {
       },
     };
     const service = createQuestionService({ repo, getProvider: () => ({ llm, name: "fake" }), now: () => NOW });
-    const answering = service.answer({ dayKey: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const answering = service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
     while (calls < 1) await new Promise((resolve) => setImmediate(resolve));
-    const revealing = service.reveal({ dayKey: DAY, questionId: word.topics[1].questions[0].id });
+    const revealing = service.reveal({ id: DAY, questionId: word.topics[1].questions[0].id });
     await new Promise((resolve) => setImmediate(resolve));
     release();
     await Promise.all([answering, revealing]);
@@ -260,13 +260,13 @@ describe("reveal", () => {
 
   it("rejects an unknown day or question with NotFoundError", async () => {
     const { service, word } = await setup([]);
-    await expect(service.reveal({ dayKey: "2026-09-30", questionId: word.topics[0].questions[0].id })).rejects.toBeInstanceOf(NotFoundError);
-    await expect(service.reveal({ dayKey: DAY, questionId: "nope" })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.reveal({ id: "2026-09-30", questionId: word.topics[0].questions[0].id })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.reveal({ id: DAY, questionId: "nope" })).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("leaves the other question untouched", async () => {
     const { repo, service, word } = await setup([]);
-    await service.reveal({ dayKey: DAY, questionId: word.topics[0].questions[0].id });
+    await service.reveal({ id: DAY, questionId: word.topics[0].questions[0].id });
     const other = (await repo.getWord(DAY))!.topics[1].questions[0];
     expect(other.status).toBe("unanswered");
     expect(other.attempts).toEqual([]);
@@ -276,5 +276,58 @@ describe("reveal", () => {
 describe("questionService", () => {
   it("is a per-process singleton", () => {
     expect(questionService()).toBe(questionService());
+  });
+});
+
+describe("two words on one day (AC4)", () => {
+  it("revealing and answering the extra leaves the daily word untouched", async () => {
+    const { repo, service } = await setup([pass]);
+    const extra = makeWord(DAY, `${DAY}-2`);
+    await repo.saveWord(extra);
+    const daily = await readFile(path.join(dir, "words", `${DAY}.json`), "utf8");
+    await service.reveal({ id: `${DAY}-2`, questionId: extra.topics[0].questions[0].id });
+    await service.answer({ id: `${DAY}-2`, questionId: extra.topics[1].questions[0].id, answer: "a" });
+    expect(await readFile(path.join(dir, "words", `${DAY}.json`), "utf8")).toBe(daily);
+    const stored = (await repo.getWord(`${DAY}-2`))!;
+    expect(stored.topics[0].questions[0].status).toBe("revealed");
+    expect(stored.topics[1].questions[0].attempts).toHaveLength(1);
+  });
+});
+
+describe("DRPK-031 deleteWord", () => {
+  it("DRPK-031 removes the word", async () => {
+    const { repo, service } = await setup([pass]);
+    await service.deleteWord(DAY);
+    expect(await repo.getWord(DAY)).toBeNull();
+  });
+
+  it("DRPK-031 rejects NotFoundError for a missing word", async () => {
+    const { service } = await setup([pass]);
+    await expect(service.deleteWord("2026-10-02")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("DRPK-031 an in-flight answer fails NotFoundError and does not recreate the file", async () => {
+    const repo = createRepo(dir);
+    const word = makeWord(DAY);
+    await repo.saveWord(word);
+    let release!: (value: unknown) => void;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const llm: LlmProvider = {
+      async generateWord() {
+        throw new Error("unused");
+      },
+      async gradeAnswer() {
+        return (await gate) as Awaited<ReturnType<LlmProvider["gradeAnswer"]>>;
+      },
+    };
+    const service = createQuestionService({ repo, getProvider: () => ({ llm, name: "fake" }), now: () => NOW });
+    const pending = service.answer({ id: DAY, questionId: word.topics[0].questions[0].id, answer: "a" });
+    const settled = pending.catch((e: unknown) => e);
+    await service.deleteWord(DAY);
+    release(pass);
+    expect(await settled).toBeInstanceOf(NotFoundError);
+    expect(await repo.getWord(DAY)).toBeNull();
   });
 });

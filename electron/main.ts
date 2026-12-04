@@ -7,9 +7,14 @@ import {
   Menu,
   Notification,
   powerMonitor,
+  safeStorage,
+  shell,
   Tray,
   utilityProcess,
 } from "electron";
+import { handleBridgeMessage } from "./bridge";
+import { createChatgptSession, type ChatgptSession } from "./chatgpt-session";
+import { createChatgptStore } from "./chatgpt-store";
 import { legacyLoginItemRemoval, loginItemSettings } from "./login-item";
 import { createScheduler, type Scheduler } from "./scheduler";
 import { getFreePort, SERVER_START_TIMEOUT_MS, standaloneServerPath, waitForServer } from "./server";
@@ -67,6 +72,11 @@ async function createWindow(url: string): Promise<void> {
     show: false,
   });
 
+  mainWindow.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (target.startsWith("https://chatgpt.com/")) void shell.openExternal(target);
+    return { action: "deny" };
+  });
+
   mainWindow.once("ready-to-show", () => {
     if (!startHidden) {
       mainWindow?.show();
@@ -116,7 +126,7 @@ function createTray(): void {
   });
 }
 
-async function startServer(): Promise<string> {
+async function startServer(chatgpt: ChatgptSession): Promise<string> {
   const port = await getFreePort();
   const url = `http://127.0.0.1:${port}`;
   const serverPath = standaloneServerPath(process.resourcesPath, app.isPackaged, app.getAppPath());
@@ -132,6 +142,7 @@ async function startServer(): Promise<string> {
     serviceName: "drpk-next",
     stdio: "inherit",
   });
+  server.on("message", (m) => void handleBridgeMessage(chatgpt, m).then((r) => { if (r) server?.postMessage(r); }));
 
   const exited = new Promise<never>((_, reject) => {
     server?.once("exit", (code) => reject(new Error(`server process exited (code ${code})`)));
@@ -155,9 +166,18 @@ app.whenReady().then(async () => {
     return;
   }
 
+  const chatgpt = createChatgptSession({
+    store: createChatgptStore(app.getPath("userData"), safeStorage),
+    fetch,
+    openExternal: (u) => shell.openExternal(u),
+    now: Date.now,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  });
+  await chatgpt.restore().catch(() => {});
+
   let url: string;
   try {
-    url = await startServer();
+    url = await startServer(chatgpt);
   } catch {
     return;
   }

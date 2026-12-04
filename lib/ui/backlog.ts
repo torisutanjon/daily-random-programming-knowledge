@@ -1,4 +1,5 @@
 import { AREAS } from "@/lib/domain/areas";
+import { currentWord } from "@/lib/domain/current";
 import { currentDayKey } from "@/lib/domain/day";
 import type { Settings } from "@/lib/domain/settings";
 import { wordProgress } from "@/lib/domain/status";
@@ -8,6 +9,7 @@ import { areaLabel, formatShortDate, questionStatuses } from "@/lib/ui/word";
 export type RowStatus = "learned" | "in-progress" | "unanswered"; // done (all learned/revealed) | some answered | none
 
 export interface BacklogRow {
+  id: string; // file stem: the link and React key
   dayKey: string;
   term: string;
   date: string; // "Wed 7 Oct"
@@ -27,7 +29,7 @@ export interface CoverageRow {
 }
 
 export interface BacklogData {
-  rows: BacklogRow[]; // past words only, newest first
+  rows: BacklogRow[]; // every word except the current one, newest first
   coverage: CoverageRow[]; // built-in areas in AREAS order, then custom areas
   covered: number; // areas with ≥ 1 word
 }
@@ -40,6 +42,7 @@ function rowStatus(word: Word): RowStatus {
 function toRow(word: Word): BacklogRow {
   const { learned, revealed, total } = wordProgress(word);
   return {
+    id: word.id,
     dayKey: word.dayKey,
     term: word.term,
     date: formatShortDate(word.dayKey),
@@ -53,9 +56,10 @@ function toRow(word: Word): BacklogRow {
 
 export function buildBacklog(words: readonly Word[], settings: Settings, now: Date): BacklogData {
   const todayKey = currentDayKey(now, settings.notifyTime);
+  const currentId = currentWord(words, todayKey)?.id;
   const rows = words
-    .filter((word) => word.dayKey !== todayKey)
-    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+    .filter((word) => word.id !== currentId)
+    .sort((a, b) => b.id.localeCompare(a.id))
     .map(toRow);
 
   const counts = new Map<string, number>();

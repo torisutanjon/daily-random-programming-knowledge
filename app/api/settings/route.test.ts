@@ -21,14 +21,14 @@ afterEach(async () => {
 function request(body: unknown | string): Request {
   return new Request("http://localhost/api/settings", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", host: "localhost" },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 
 async function get(): Promise<Response> {
   const { GET } = await import("@/app/api/settings/route");
-  return GET();
+  return GET(new Request("http://localhost/api/settings", { headers: { host: "localhost" } }));
 }
 
 async function put(body: unknown | string): Promise<Response> {
@@ -80,6 +80,25 @@ describe("PUT /api/settings", () => {
     expect(stored.stackProfile).toEqual(defaults.stackProfile);
   });
 
+  it("PUT provider chatgpt persists and GET returns it", async () => {
+    const response = await put({ provider: "chatgpt" });
+    expect(response.status).toBe(200);
+    expect((await response.json()).provider).toBe("chatgpt");
+    expect((await (await get()).json()).provider).toBe("chatgpt");
+  });
+
+  it("PUT chatgptModel persists, and null clears it", async () => {
+    expect((await put({ chatgptModel: "gpt-x" })).status).toBe(200);
+    expect((await createRepo(dir).getSettings()).chatgptModel).toBe("gpt-x");
+    expect((await put({ chatgptModel: null })).status).toBe(200);
+    expect((await createRepo(dir).getSettings()).chatgptModel).toBeNull();
+  });
+
+  it("GET never returns apiKey", async () => {
+    await put({ apiKey: "sk-test", provider: "anthropic" });
+    expect("apiKey" in (await (await get()).json())).toBe(false);
+  });
+
   it("clears the api key when given null", async () => {
     await put({ apiKey: "sk-test" });
     const response = await put({ apiKey: null });
@@ -116,6 +135,8 @@ describe("PUT /api/settings", () => {
     ["blank stackProfile entry", { stackProfile: ["  "] }],
     ["empty model", { model: "" }],
     ["non-boolean launchAtLogin", { launchAtLogin: "yes" }],
+    ["removed useClaudeCode", { useClaudeCode: true }],
+    ["unknown provider", { provider: "openai" }],
     ["unknown key", { foo: 1 }],
   ])("returns 400 invalid_request for %s", async (_name, body) => {
     await put({ apiKey: "sk-test", level: "senior" });
@@ -176,5 +197,31 @@ describe("PUT /api/settings", () => {
     const stored = await createRepo(dir).getSettings();
     expect(stored.notifyTime).toBe("06:15");
     expect(stored.level).toBe("senior");
+  });
+});
+
+describe("settings Host guard", () => {
+  const saved = process.env.PORT;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PORT;
+    else process.env.PORT = saved;
+  });
+
+  it("GET returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/settings/route");
+    const res = await route.GET(
+      new Request("http://localhost/api/settings", { method: "GET", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it("PUT returns 403 for a foreign Host", async () => {
+    process.env.PORT = "4321";
+    const route = await import("@/app/api/settings/route");
+    const res = await route.PUT(
+      new Request("http://localhost/api/settings", { method: "PUT", headers: { host: "evil.test:4321" } }),
+    );
+    expect(res.status).toBe(403);
   });
 });
