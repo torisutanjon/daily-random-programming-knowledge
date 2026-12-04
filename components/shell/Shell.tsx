@@ -17,7 +17,7 @@ export default function Shell({
       <TitleBar data={data} />
       <div className="flex-1 flex min-h-0">
         <Nav data={data} />
-        <div className="flex-1 min-w-0 overflow-y-auto">
+        <div className="relative flex-1 min-w-0 overflow-y-auto">
           <div className="min-h-full flex flex-col xl:flex-row">
             <main className="flex-1 min-w-0">{children}</main>
             <RightPanel data={data} />
