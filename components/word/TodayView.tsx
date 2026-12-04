@@ -175,7 +175,7 @@ function GenerateWord({ onWord }: { onWord: (word: PublicWord) => void }): React
         )}
       {error && (
         <section className="mt-12 border-t border-line-soft pt-6">
-          <div role="alert" className="flex flex-col gap-2.5 rounded-lg border border-field-line bg-card p-5">
+          <div role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="flex flex-col gap-2.5 rounded-lg border border-field-line bg-card p-5">
             <div className="text-[14.5px] leading-relaxed text-ink-muted">{error.message}</div>
             <div className="font-mono text-xs text-ink-faint">{error.code}</div>
             <div className="flex items-center gap-3">

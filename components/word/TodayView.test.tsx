@@ -182,6 +182,14 @@ describe("TodayView — Generate new word", () => {
   const posts = (): unknown[][] =>
     (global.fetch as jest.Mock).mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
 
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = jest.fn();
+  });
+
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   function mockApi(postResponse: () => Promise<unknown>): void {
     (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) =>
       init?.method === "POST" ? postResponse() : Promise.resolve(jsonResponse(200, word)),
@@ -233,6 +241,17 @@ describe("TodayView — Generate new word", () => {
       within(screen.getByRole("main")).queryByRole("button", { name: "Generate new word" }),
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Generate new word" })).toHaveLength(1);
+  });
+
+  it("DRPK-035 AC3: a failed generate scrolls the error into view", async () => {
+    const user = userEvent.setup();
+    mockApi(() => Promise.resolve(jsonResponse(502, errorBody("provider_unavailable", "X"))));
+    renderWithSlot(<TodayView dayKey="2026-10-08" demo={false} />);
+    await screen.findByRole("heading", { level: 1, name: "Circuit breaker" });
+    await user.click(screen.getByRole("button", { name: "Generate new word" }));
+    const alert = await screen.findByRole("alert");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts).toContain(alert);
   });
 
   it("DRPK-035 AC3: the error alert stays in the main pane", async () => {
