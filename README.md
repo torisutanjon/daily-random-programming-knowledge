@@ -81,14 +81,15 @@ Instead of an API key, drpk can use your own ChatGPT plan to generate words and 
    **More info → Run anyway**.
 3. Open **Settings → Provider** and pick one: add an [Anthropic API key](https://console.anthropic.com/),
    [sign in with Claude Code](#claude-code-subscription), or connect a
-   [ChatGPT subscription](#chatgpt-subscription). Without one, drpk stays in demo mode.
+   [ChatGPT subscription](#chatgpt-subscription). Until that is set up, keep **Demo** selected:
+   Claude Code and ChatGPT can't generate words before you sign in.
 
 Installing a new version replaces the old one and keeps your words and settings.
 
 ## Privacy and security
 
 - drpk runs on your machine. Its server listens only on `127.0.0.1`. drpk itself calls out only to
-  the Anthropic API when you have added a key, or to OpenAI when you have connected a ChatGPT
+  the Anthropic API when you have added a key, or to OpenAI when you sign in to or use a ChatGPT
   subscription. With Claude Code, drpk runs your local `claude` CLI, which sends the prompts to
   Anthropic under your Claude account.
 - Your words, answers and settings are JSON files in the app's data folder. The API key is stored
