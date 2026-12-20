@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/torisutanjon/daily-random-programming-knowledge/compare/v1.3.0...v1.3.1) (2026-12-20)
+
+
+### Documentation
+
+* DRPK-038 - add hero image to README ([#54](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/54)) ([74cd2b0](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/74cd2b0547857761651bf4b53d3661dab848bd30))
+* DRPK-038 - put title above hero image ([#55](https://github.com/torisutanjon/daily-random-programming-knowledge/issues/55)) ([d0d3130](https://github.com/torisutanjon/daily-random-programming-knowledge/commit/d0d3130bbfdd0751f9de3bbe0c2918b4c17d1eaa))
+
 ## [1.3.0](https://github.com/torisutanjon/daily-random-programming-knowledge/compare/v1.2.1...v1.3.0) (2026-12-04)
 
 
