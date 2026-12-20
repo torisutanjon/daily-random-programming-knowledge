@@ -1,6 +1,6 @@
-![A wide-eyed white cat bursting out of a rainbow hyperspace tunnel](docs/hero.png)
-
 # drpk — Daily Random Programming Knowledge
+
+![A wide-eyed white cat bursting out of a rainbow hyperspace tunnel](docs/hero.png)
 
 [![CI](https://github.com/torisutanjon/daily-random-programming-knowledge/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/torisutanjon/daily-random-programming-knowledge/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/torisutanjon/daily-random-programming-knowledge)](https://github.com/torisutanjon/daily-random-programming-knowledge/releases/latest)
