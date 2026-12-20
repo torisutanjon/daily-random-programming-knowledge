@@ -1,5 +1,7 @@
 # drpk — Daily Random Programming Knowledge
 
+![A wide-eyed white cat bursting out of a rainbow hyperspace tunnel](docs/hero.png)
+
 [![CI](https://github.com/torisutanjon/daily-random-programming-knowledge/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/torisutanjon/daily-random-programming-knowledge/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/torisutanjon/daily-random-programming-knowledge)](https://github.com/torisutanjon/daily-random-programming-knowledge/releases/latest)
 
@@ -26,7 +28,7 @@ covered.
   internals, Node runtime, Postgres, system design, security and more — plus any areas you add.
 - **Tuned to you.** Pick a level (mid, mid-senior, senior), the areas to draw from, and your stack,
   so questions fit the tools you use.
-- **Try it free.** Without an API key, drpk runs in demo mode with sample words.
+- **Try it free.** Demo mode (the default) shows sample words with no account or key.
 - **Starts with Windows**, if you want it to.
 
 | Backlog and coverage | Settings |
@@ -57,8 +59,8 @@ Instead of an API key, drpk can use your own ChatGPT plan to generate words and 
   other ChatGPT use, including the Plus 5-hour cap.
 - **Connect.** Open **Settings → Provider → ChatGPT Subscription → Continue with ChatGPT** and
   finish signing in in your browser. Use **Test connection** to check it.
-- **Disconnect.** **Disconnect** revokes the sign-in and clears the local tokens. Your learning
-  history is kept.
+- **Disconnect.** **Disconnect** clears the local tokens and tries to revoke the sign-in (drpk tells you
+  if OpenAI didn't confirm). Your learning history is kept.
 - **How your credentials are protected.** drpk uses the official Sign in with ChatGPT flow. The
   tokens are encrypted with your operating system (Electron `safeStorage`) and held only in the
   Electron main process — never in `settings.json`, the page or logs.
@@ -76,7 +78,7 @@ Instead of an API key, drpk can use your own ChatGPT plan to generate words and 
 
 ## Install
 
-1. Download `drpk Setup <version>.exe` from the [latest release](https://github.com/torisutanjon/daily-random-programming-knowledge/releases/latest).
+1. Download `drpk.Setup.<version>.exe` from the [latest release](https://github.com/torisutanjon/daily-random-programming-knowledge/releases/latest).
 2. Run it. The installer is not code-signed yet, so Windows SmartScreen will warn you: choose
    **More info → Run anyway**.
 3. Open **Settings → Provider** and pick one: add an [Anthropic API key](https://console.anthropic.com/),
@@ -114,7 +116,7 @@ asks the server for the day's word and shows the notification.
 | `lib/llm/` | Providers (Anthropic API, Claude Code CLI, ChatGPT subscription), prompts, and the demo provider |
 | `lib/services/` | Today's word and answer grading |
 | `lib/store/` | JSON file storage |
-| `electron/` | Main process, server launcher, scheduler, launch at login |
+| `electron/` | Main process, server launcher, scheduler, launch at login, ChatGPT sign-in, encrypted token store and requests |
 | `proxy.ts` | Per-request nonce CSP |
 
 Built with Electron, Next.js, React, TypeScript, Tailwind CSS and the Anthropic SDK; tested with Jest
@@ -143,7 +145,7 @@ The build has to run on Windows (WSL `node_modules` hold Linux binaries). From P
 Node.js on Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File <path-to-repo>\scripts\build-win.ps1
+powershell -ExecutionPolicy Bypass -File <path-to-repo>\scripts\build-win.ps1 -Source <path-to-repo>
 ```
 
 When the repo lives in WSL, `<path-to-repo>` is its `\\wsl.localhost\<distro>\…` path. The script

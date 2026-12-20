@@ -66,4 +66,11 @@ describe("README", () => {
     expect(row).toContain("Claude Code");
     expect(row).toContain("ChatGPT");
   });
+
+  it("shows the hero image right under the title, with alt text", () => {
+    const hero = readme.match(/!\[([^\]]+)\]\(docs\/hero\.png\)/);
+    expect(hero?.[1].trim()).toBeTruthy();
+    expect(readme.startsWith(`# drpk — Daily Random Programming Knowledge\n\n${hero?.[0]}\n`)).toBe(true);
+    expect(fs.existsSync(path.join(__dirname, "docs/hero.png"))).toBe(true);
+  });
 });
